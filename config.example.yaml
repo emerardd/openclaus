@@ -1,11 +1,22 @@
+backend: "gemini"        # who writes each generation: gemini | codex | claude
+# judge_backend: "gemini" # who judges; defaults to backend
+
 gemini:
   api_key: "YOUR_GEMINI_API_KEY"
   model: "gemini-4-neon"  # Gemini 4: gemini-4-hydrogen | gemini-4-neon | gemini-4-carbon
 
+codex:                    # uses your Codex CLI login (~/.codex); no API key here
+  model: ""               # empty = your Codex default model
+  timeout: 900            # seconds per call
+
+claude:                   # Claude Code CLI (`claude -p`); uses your Claude login
+  model: ""               # empty = your Claude Code default model
+  timeout: 900
+
 evolution:
   max_generations: 50  # number of generations to run
   delay_between_generations: 5   # seconds between generations
-  api_max_retries: 2             # retry transient 429/5xx model failures
+  api_max_retries: 2             # retry transient 429/5xx Gemini failures
 
 safety:
   max_backups: 20

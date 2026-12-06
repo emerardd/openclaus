@@ -36,9 +36,17 @@ def load_config() -> dict:
         config = yaml.safe_load(handle)
     if not isinstance(config, dict):
         raise SystemExit("[BOOTSTRAP] config.yaml must contain a mapping")
-    api_key = str(config.get("gemini", {}).get("api_key", ""))
-    if not api_key or api_key.startswith("YOUR_"):
-        raise SystemExit("[BOOTSTRAP] Set a valid Gemini API key in config.yaml")
+
+    from engine.backends import backend_names
+
+    try:
+        used = set(backend_names(config))
+    except ValueError as exc:
+        raise SystemExit(f"[BOOTSTRAP] {exc}") from exc
+    if "gemini" in used:
+        api_key = str((config.get("gemini") or {}).get("api_key", ""))
+        if not api_key or api_key.startswith("YOUR_"):
+            raise SystemExit("[BOOTSTRAP] Set a valid Gemini API key in config.yaml")
     return config
 
 

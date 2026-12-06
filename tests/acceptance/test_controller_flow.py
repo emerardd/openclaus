@@ -35,6 +35,9 @@ class FakeBrain:
     def judge(self, original, proposed):
         return self.verdict
 
+    def describe(self):
+        return "fake"
+
     def close(self):
         pass
 
@@ -57,7 +60,7 @@ def make_repo(tmp_path: Path) -> Path:
 def configure_controller(monkeypatch, repo: Path, brain=FakeBrain, verification_ok=True):
     monkeypatch.setattr(controller, "PROJECT_ROOT", repo)
     monkeypatch.setattr(controller, "LOG_DIR", repo / "logs")
-    monkeypatch.setattr(controller, "Brain", brain)
+    monkeypatch.setattr(controller, "create_brain", lambda config: brain())
     result = verifier.VerificationResult(
         (verifier.CheckResult("tests", verification_ok, "ok" if verification_ok else "1 failed"),)
     )
@@ -66,7 +69,6 @@ def configure_controller(monkeypatch, repo: Path, brain=FakeBrain, verification_
 
 def config(generations: int = 1) -> dict:
     return {
-        "gemini": {"api_key": "test", "model": "test"},
         "evolution": {"max_generations": generations, "delay_between_generations": 0},
         "safety": {"max_backups": 2, "test_timeout": 5},
     }

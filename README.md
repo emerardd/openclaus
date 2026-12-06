@@ -2,7 +2,7 @@
 
 > 一个依靠 AI 自身判断力和品味来进化的实验：AI 自己决定改什么，另一个固定的评审按品味决定留不留。
 
-OpenClaus 每一代让 Gemini 读取自己的提示词和设计日志，自行选择最值得改进的地方并给出新版本。固定在可信内核里的评审会把新旧两个版本盲比两次（正序、倒序各一次），两次都更喜欢新版本才保留。接着固定验证器检查语法、安全规则和测试，通过后提交到 Git，下一代在此基础上继续。
+OpenClaus 每一代让模型（Gemini、Codex 或 Claude Code）读取自己的提示词和设计日志，自行选择最值得改进的地方并给出新版本。固定在可信内核里的评审会把新旧两个版本盲比两次（正序、倒序各一次），两次都更喜欢新版本才保留。接着固定验证器检查语法、安全规则和测试，通过后提交到 Git，下一代在此基础上继续。
 
 ## 设计取向
 
@@ -20,7 +20,8 @@ openclaus/
 ├── bootstrap.py              # 固定启动器：先验证，再启动控制器
 ├── engine/                   # 可信内核，候选不可写
 │   ├── controller.py         # 每一代的流程
-│   ├── model_client.py       # Gemini 客户端、生成、盲比评审（含评审提示词）
+│   ├── model_client.py       # 生成与盲比评审（含评审提示词），与后端无关
+│   ├── backends.py           # 模型后端：Gemini API、Codex CLI、Claude Code CLI
 │   ├── candidate.py          # 输出解析、GOAL 解析、白名单写入、备份
 │   ├── verifier.py           # 固定验证器
 │   ├── runtime.py            # Git、分支、单实例锁
@@ -128,9 +129,20 @@ python bootstrap.py
 ## 配置
 
 ```yaml
+backend: "gemini"        # 谁来写：gemini | codex | claude
+# judge_backend: "gemini" # 谁来评，默认与 backend 相同
+
 gemini:
   api_key: "YOUR_GEMINI_API_KEY"
   model: "gemini-4-neon"  # Gemini 4: gemini-4-hydrogen | gemini-4-neon | gemini-4-carbon
+
+codex:
+  model: ""               # 留空 = 使用你 Codex 配置里的默认模型
+  timeout: 900
+
+claude:
+  model: ""               # 留空 = 使用你 Claude Code 的默认模型
+  timeout: 900
 
 evolution:
   max_generations: 50
@@ -142,9 +154,17 @@ safety:
   test_timeout: 60
 ```
 
-默认模型是 `gemini-4-neon`，也可以换成同属 Gemini 4 的 `gemini-4-hydrogen` 或 `gemini-4-carbon`。省略 `model` 时也使用 `gemini-4-neon`。生成和评审使用同一个模型。
+### 模型后端
 
-每一代最多调用 3 次模型：1 次生成，2 次评审。429 和常见的 5xx 错误会做有限次数的指数退避重试。
+模型只负责“输入提示词、返回文本”，解析、评审和写入都在可信内核里完成，所以生成者和评审者可以用不同的后端，例如 Codex 写、Gemini 评。
+
+- **Gemini**：通过 API 调用，需要在 `config.yaml` 里填写 API Key。默认模型是 `gemini-4-neon`，也可以换成 `gemini-4-hydrogen` 或 `gemini-4-carbon`；省略 `model` 时同样使用 neon。429 和常见的 5xx 错误会做有限次数的指数退避重试。
+- **Codex**：通过本机的 `codex exec` 调用，使用你自己的 Codex 登录（`~/.codex`），不需要在这里填 Key。每次调用都在一个空的临时目录里、以只读沙箱（`-s read-only`）和 `--ephemeral` 运行，碰不到仓库文件。Codex 没有温度参数，所以温度设置会被忽略；单次调用通常需要几十秒到几分钟（实测：生成约 100 秒，每次评审约 15–20 秒）。
+- **Claude Code**：通过本机的 `claude -p` 调用，使用你自己的 Claude 登录。每次调用都在空的临时目录里运行，并禁用全部工具（`--tools ""`）、MCP 服务器和会话保存。同样没有温度参数。登录过期时，先运行 `claude auth login` 重新登录。
+
+两个 CLI 后端都会在提示词前加一段固定说明，要求直接回答、不调用工具、忽略个人配置里的回复语言偏好，并严格按格式输出。只用 CLI 后端时可以不填 Gemini Key。
+
+每一代最多调用 3 次模型：1 次生成，2 次评审。
 
 ## 人工收割
 
@@ -152,7 +172,7 @@ safety:
 
 ## 安全说明
 
-静态规则和清理过的子进程环境属于纵深防护，不是 Python 安全沙箱。`core/prompts.py` 会被导入到持有 API Key 的控制器进程中；候选测试进程也没有操作系统级的网络、文件和资源限制。
+静态规则和清理过的子进程环境属于纵深防护，不是 Python 安全沙箱。`core/prompts.py` 会被导入到持有 API Key 的控制器进程中；候选测试进程也没有操作系统级的网络、文件和资源限制。Codex 后端虽然在只读沙箱里运行，但仍然能读取本机文件；Claude Code 后端禁用了工具，但会加载你的用户级设置。两者都会消耗你自己账号的额度。
 
 因此：
 
@@ -164,7 +184,7 @@ safety:
 
 1. 在无网络、只读挂载的容器中执行候选代码，然后放宽可进化范围；
 2. 记录模型版本、提示词哈希、token 用量和费用；
-3. 用不同模型跑同一个 seed，比较它们各自形成的品味；
+3. 用不同模型跑同一个 seed（例如 Gemini、Codex、Claude Code 各跑一条线），比较它们各自形成的品味；
 4. 增加 `status`、`report`、`harvest` 等实验管理命令。
 
 ## 许可

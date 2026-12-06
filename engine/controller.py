@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from engine import candidate, runtime, state as state_store, verifier
-from engine.model_client import DEFAULT_MODEL, Brain
+from engine.model_client import create_brain
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -29,20 +29,16 @@ def run(config: dict) -> None:
 
 
 def _run_locked(config: dict, branch: str) -> None:
-    gemini_config = config["gemini"]
-    evolution_config = config["evolution"]
-    safety_config = config["safety"]
-    brain = Brain(
-        api_key=gemini_config["api_key"],
-        model=gemini_config.get("model") or DEFAULT_MODEL,
-        max_retries=evolution_config.get("api_max_retries", 2),
-    )
+    evolution_config = config.get("evolution") or {}
+    safety_config = config.get("safety") or {}
+    brain = create_brain(config)
     try:
         state = state_store.load_state(LOG_DIR, branch)
         generation = int(state["generation"])
         maximum = int(evolution_config.get("max_generations", 50))
         delay = max(0, float(evolution_config.get("delay_between_generations", 5)))
         _log(f"Trusted controller starting on {branch} at generation {generation}")
+        _log(f"Model: {brain.describe()}")
 
         while generation < maximum:
             # Re-check before consuming a generation number: a human commit,
