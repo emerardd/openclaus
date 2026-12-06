@@ -1,11 +1,10 @@
 gemini:
   api_key: "YOUR_GEMINI_API_KEY"
-  model: "gemini-3-flash-preview"
+  model: "gemini-4-neon"  # Gemini 4: gemini-4-hydrogen | gemini-4-neon | gemini-4-carbon
 
 evolution:
   max_generations: 50  # number of generations to run
   delay_between_generations: 5   # seconds between generations
-  hot_deploy_timeout: 30         # seconds to wait for new process
   api_max_retries: 2             # retry transient 429/5xx model failures
 
 safety:

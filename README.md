@@ -1,103 +1,83 @@
 # OpenClaus
 
-> 一个能改写自身策略代码、但不能改写本轮裁判的 AI 实验系统。
+> 一个依靠 AI 自身判断力和品味来进化的实验：AI 自己决定改什么，另一个固定的评审按品味决定留不留。
 
-OpenClaus 通过 Gemini 生成策略与提示词改进，使用固定的可信控制器验证候选代码，并在验证通过后提交、启动下一代进程。当前版本的重点不是“修改尽可能多的文件”，而是让每次改动都有明确边界、最终结果和可恢复的 Git 历史。
+OpenClaus 每一代让 Gemini 读取自己的提示词和设计日志，自行选择最值得改进的地方并给出新版本。固定在可信内核里的评审会把新旧两个版本盲比两次（正序、倒序各一次），两次都更喜欢新版本才保留。接着固定验证器检查语法、安全规则和测试，通过后提交到 Git，下一代在此基础上继续。
 
-## 当前定位
+## 设计取向
 
-OpenClaus 是研究原型，不是面向公网或多租户环境的安全沙箱。
+- **方向由 AI 的 taste 决定。** 没有人写的任务清单，也没有外部 fitness。每一代的目标都由 AI 自己提出。
+- **束缚尽量少。** 除了安全边界和一个函数契约，不限制它怎么改提示词、怎么写日志。
+- **评审不进化。** 生成者可以改写自己读到的提示词，但改不了评判它的标准。评审提示词放在 `engine/model_client.py` 里。
+- **品味需要记忆。** `core/journal.md` 是 AI 的设计日志，每一代都会读它，也可以随意改写。
 
-它现在提供：
-
-- 固定可信内核和可进化策略的明确分层；
-- 候选写入白名单和路径解析防护；
-- 独立于候选代码的语法、策略安全、契约和测试门禁；
-- `evolve/*` 分支、干净工作区和单实例强制检查；
-- 每代唯一最终结果、分支隔离和原子状态写入；
-- 带随机 token、代数和 PID 的热部署握手；
-- 部署失败使用 `git revert` 保留历史，不再执行 `git reset --hard`。
-
-它暂时不提供操作系统级文件系统或网络隔离。有关边界见“安全说明”。
+OpenClaus 是研究原型，不是安全沙箱，见“安全说明”。
 
 ## 架构
 
 ```text
 openclaus/
-├── bootstrap.py              # 固定启动器与替换进程握手
-├── engine/                   # 可信内核，进化引擎禁止写入
-│   ├── controller.py         # 进化状态机与热部署协调
-│   ├── model_client.py       # Gemini 客户端，持有 API 凭据
-│   ├── candidate.py          # 输出解析、白名单写入、备份、签名验证
+├── bootstrap.py              # 固定启动器：先验证，再启动控制器
+├── engine/                   # 可信内核，候选不可写
+│   ├── controller.py         # 每一代的流程
+│   ├── model_client.py       # Gemini 客户端、生成、盲比评审（含评审提示词）
+│   ├── candidate.py          # 输出解析、GOAL 解析、白名单写入、备份
 │   ├── verifier.py           # 固定验证器
-│   ├── runtime.py            # Git、分支、锁、PID 和握手工具
-│   └── state.py              # 原子、分支级状态
-├── core/                     # 策略层
-│   ├── prompts.py            # 可进化
-│   ├── strategy.py           # 可进化
-│   ├── tests/test_*.py       # 可新增的候选测试
-│   └── brain/codemod/...     # 旧 API 的兼容包装，不可由进化引擎写入
-├── tests/acceptance/         # 固定验收测试，候选代码不可修改
+│   ├── runtime.py            # Git、分支、单实例锁
+│   └── state.py              # 原子、按分支隔离的状态
+├── core/                     # 可进化部分
+│   ├── prompts.py            # 每一代读到的提示词
+│   ├── journal.md            # AI 的设计日志
+│   └── tests/test_*.py       # AI 可以自行添加的测试
+├── tests/acceptance/         # 固定验收测试，候选不可写
 ├── scripts/verify.py         # 完整本地验证入口
 ├── backups/                  # 运行时备份，gitignored
 └── logs/                     # 状态和运行记录，gitignored
 ```
 
-可信边界是硬编码白名单。模型输出只能写入：
+写入白名单硬编码在 `engine/candidate.py` 中，模型输出只能写入：
 
 ```text
 core/prompts.py
-core/strategy.py
+core/journal.md
 core/tests/test_*.py
 ```
-
-即使模型输出包含 `engine/verifier.py`、`core/health.py`、`bootstrap.py` 或路径遍历，解析器和写入器也会拒绝。
 
 ## 一代的执行流程
 
 ```text
-PRECHECK
-  ├─ 必须位于 evolve/* 分支
-  ├─ Git 工作区必须干净
-  └─ 获取单实例锁
-
-READ → STRATEGY → GENERATE → MODEL REVIEW → SIGNATURE VALIDATE
-  → BACKUP → ALLOWLIST WRITE → TRUSTED VERIFY → GIT COMMIT
-  → TOKEN HANDSHAKE → DEPLOYED
+检查：evolve/* 分支、工作区干净、记录 HEAD（不满足就停止，不消耗代数）
+  → 重新加载已提交的 core/prompts.py
+  → 生成：AI 读取全部可进化文件和最近 10 代记录，输出 GOAL 行和改动后的文件
+  → 盲比评审：新旧版本各放 A/B 位置比两次，两次都选新版本才保留
+  → 再次核对 HEAD 和工作区 → 备份 → 白名单写入
+  → 可信验证 → Git 提交 → 下一代
 ```
+
+失败的候选不会进入 Git：评审没通过就不写入；验证不通过就从备份恢复。每代的结果记录会包含 AI 提出的目标、评审意见和失败原因，下一代能在提示词里看到这些内容。
 
 可信验证包括：
 
 1. `engine/` 和 `core/` 全部 Python 文件的语法解析；
-2. 策略文件静态规则：只允许 `random`、`collections` 导入，拒绝文件、进程、环境和网络相关入口；拒绝任何 `_` 开头的属性访问（`random._os` 就是 `os`）、`__` 开头的名字、`getattr`/`setattr`/`vars`/`type` 等反射调用，以及 `gi_frame`、`f_globals` 等帧内省属性。候选测试只能用 `from core.prompts import _helper` 这种按名导入的方式使用私有辅助函数；
-3. `get_strategy`、`build_improvement_prompt`、`build_review_prompt` 调用契约；
-4. 在清理敏感环境变量后的独立 Python 进程中导入策略模块；
-5. 运行候选测试与候选不可写的 `tests/acceptance/`。
-
-候选提交后才会启动替换进程。替换进程必须使用本轮随机 token、generation 和自身 PID 写入就绪标记。部署失败会新增一个 revert commit，保留候选及回滚证据。
+2. 静态规则：`core/prompts.py` 只能导入 `random`、`collections`；候选测试只能导入 `pytest`、`random`、`core.prompts`。两者都不能访问 `_` 开头的属性（`random._os` 就是 `os`）、不能用 `__` 开头的名字，也不能调用 `getattr`、`setattr`、`vars`、`type`、`eval`、`open` 等函数或访问 `gi_frame`、`f_globals` 等帧内省属性。候选测试可以用 `from core.prompts import _helper` 按名字导入私有辅助函数；
+3. 契约：`build_improvement_prompt(file_contents, history)` 存在且返回字符串，在清理过敏感环境变量的独立子进程中实际调用来确认；
+4. 运行候选测试和固定的 `tests/acceptance/`。
 
 ## 状态模型
 
-`logs/state.json` 使用 schema v2。每个 generation 只保留一个最终 outcome：
+`logs/state.json` 使用 schema v2，每个 generation 只保留一个最终 outcome：
 
 ```text
-deployed
-generation_failed
-no_changes
-rejected
-validation_failed
-write_failed
-verification_failed
-commit_failed
-deploy_failed
-safety_stopped
+deployed             评审偏好 + 验证通过 + 已提交
+rejected             评审没有两次都偏好新版本
+no_changes           没有实际改动
+verification_failed  验证失败，已从备份恢复
+generation_failed    生成或评审的模型调用失败
+write_failed / commit_failed
+safety_stopped       候选生成期间 HEAD 或工作区被改动，记录后停止运行
 ```
 
-`safety_stopped` 表示候选生成期间 HEAD 移动或工作区被改动，控制器记录结果后停止运行。
-
-`deploying` 不再作为成功记录。历史旧值会在加载时规范化，例如 `deploying`、`success` → `deployed`。
-
-状态通过临时文件、`fsync` 和 `os.replace` 原子写入。切换分支时，旧状态使用分支名和时间戳归档，避免覆盖。
+每条记录包含 `goal`、耗时、变更文件，以及 commit、评审意见或错误信息。状态通过临时文件、`fsync` 和 `os.replace` 原子写入；切换分支时，旧状态会按分支名和时间戳归档。
 
 ## 安装
 
@@ -110,67 +90,51 @@ python -m pip install -e ".[dev]"
 Copy-Item config.example.yaml config.yaml
 ```
 
-编辑 `config.yaml`，设置 Gemini API Key。密钥文件已被 Git 忽略。
-
-如果使用 pyenv-win，请先选择已安装版本，例如：
-
-```powershell
-pyenv local 3.12.10
-```
+编辑 `config.yaml`，设置 Gemini API Key。这个文件已被 Git 忽略。
 
 ## 本地验证
-
-完整门禁：
 
 ```powershell
 python scripts\verify.py
 ```
 
-也可以只执行可信验证；该命令不读取 API Key，也不会修改源码：
+只运行可信验证（不读取 API Key，也不修改源码）：
 
 ```powershell
 python bootstrap.py --dry-run
 ```
 
-当前固定测试会覆盖写入边界、解析、签名保护、策略静态规则（含私有属性和内省逃逸）、状态迁移、分支保护、生成期间 HEAD 变化与脏工作区停止、跨进化线的备份轮转、单实例锁、带身份的就绪标记以及 Git commit/revert 回滚。真实子进程的热部署握手（`perform_hot_deploy` / `--replace`）目前还没有端到端测试。
-
-备份按修改时间轮转，本代刚创建的备份永远不会被清理，因此不同进化线重新从第 1 代编号也不会误删。
-
 ## 开启一条进化线
 
-人工开发在 `main` 完成。确认完整验证通过并提交 seed 后，再创建独立进化分支：
+人工开发在 `main` 上进行。完整验证通过并提交 seed 后，再创建独立的进化分支：
 
 ```powershell
 git switch main
 python scripts\verify.py
-git tag seed-v0.8
-git switch -c evolve/seed-v0.8
+git tag seed-v0.9
+git switch -c evolve/seed-v0.9
 python bootstrap.py
 ```
 
-正常进化在以下情况会直接安全停止：
+以下情况会直接安全停止：
 
 - 当前是 `main`、detached HEAD 或非 `evolve/*` 分支；
-- tracked 或 untracked 工作区不干净；
+- tracked 或 untracked 工作区不干净（每一代开始前都会重新检查）；
 - 另一个 OpenClaus 进程持有 `.openclaus.lock`；
-- 两代之间分支被切换、工作区变脏（每代开始前都会重新检查，不消耗代数）；
-- Git HEAD 或工作区在候选生成过程中发生变化（从读取策略文件到写入、提交前都会核对，记为 `safety_stopped`）。
+- 候选生成期间 HEAD 或工作区发生变化。
 
-自动回滚时如果 HEAD 已被移动，控制器会记录 `deploy_failed` 并停止，不会强行回滚。
-
-`--dry-run` 不受分支限制，因此可以在 `main` 上执行。
+整个运行在同一个进程里完成，Ctrl+C 即可停止。
 
 ## 配置
 
 ```yaml
 gemini:
   api_key: "YOUR_GEMINI_API_KEY"
-  model: "gemini-3-flash-preview"
+  model: "gemini-4-neon"  # Gemini 4: gemini-4-hydrogen | gemini-4-neon | gemini-4-carbon
 
 evolution:
   max_generations: 50
   delay_between_generations: 5
-  hot_deploy_timeout: 30
   api_max_retries: 2
 
 safety:
@@ -178,44 +142,30 @@ safety:
   test_timeout: 60
 ```
 
-429 和常见 5xx 模型错误会进行有限指数退避。无论最终成功或失败，generation 都会持久化，避免重启后重复使用同一代编号。
+默认模型是 `gemini-4-neon`，也可以换成同属 Gemini 4 的 `gemini-4-hydrogen` 或 `gemini-4-carbon`。省略 `model` 时也使用 `gemini-4-neon`。生成和评审使用同一个模型。
 
-## 设计原则
+每一代最多调用 3 次模型：1 次生成，2 次评审。429 和常见的 5xx 错误会做有限次数的指数退避重试。
 
-### 候选不能裁判自己
+## 人工收割
 
-候选可以改进提示词、策略和候选测试，但不能修改控制器、最终验证器或固定验收测试。候选测试只能增加信号，不能替代固定门禁。
-
-### 部署成功不等于质量提升
-
-`deployed` 只表示固定门禁和进程交接成功。状态同时记录耗时、变更文件、commit 和审查摘要，为后续建立冻结基准与客观 fitness 提供数据。
-
-### Git 历史优先于破坏性回退
-
-运行前必须干净，候选 commit 与失败 revert 都保留。系统不会再使用 `git reset --hard HEAD~1` 隐藏失败候选。
-
-### Seed 保持小，但可信内核保持固定
-
-进化结果如果证明某项可信基础设施值得采用，应由人工审查后合入 `main` 并形成新 seed。在线候选不能直接扩张自身写权限。
+进化分支只由 AI 提交。人工的工作是阅读 `core/journal.md` 和提交历史，判断 AI 形成了什么样的品味，把值得保留的部分整理回 `main`，形成新的 seed。可信内核的任何变更都只能由人工完成。
 
 ## 安全说明
 
-当前静态策略规则和清理后的子进程环境属于纵深防护，不是 Python 安全沙箱。Python 对象模型允许绕过许多纯 AST 限制；候选测试进程目前也没有操作系统级网络、文件和资源配额。
+静态规则和清理过的子进程环境属于纵深防护，不是 Python 安全沙箱。`core/prompts.py` 会被导入到持有 API Key 的控制器进程中；候选测试进程也没有操作系统级的网络、文件和资源限制。
 
 因此：
 
-- 只应在专用 `evolve/*` 分支和可恢复的开发机上运行；
-- 不应给进程生产凭据、云管理员权限或敏感目录访问权；
-- 不应把来自不受信任第三方的候选代码当作安全代码运行；
-- 面向无人值守或公网场景前，仍需增加容器/虚拟机隔离、只读挂载、禁网和 CPU/内存/时间限制。
+- 只在专用的 `evolve/*` 分支和可恢复的开发机上运行；
+- 不要给进程生产凭据、云管理员权限或敏感目录的访问权；
+- 在无人值守或公网场景使用前，需要先加上容器或虚拟机隔离、只读挂载、禁网和资源限制。
 
 ## 后续路线
 
-1. 在无网络、只读挂载的容器中执行候选测试；
-2. 候选先进入临时 Git worktree，通过后再提升分支引用；
-3. 建立候选不可见的冻结行为基准和 holdout fitness；
-4. 记录模型版本、提示词哈希、token、费用和完整验证报告；
-5. 增加 `status`、`report`、`harvest` 等实验管理命令。
+1. 在无网络、只读挂载的容器中执行候选代码，然后放宽可进化范围；
+2. 记录模型版本、提示词哈希、token 用量和费用；
+3. 用不同模型跑同一个 seed，比较它们各自形成的品味；
+4. 增加 `status`、`report`、`harvest` 等实验管理命令。
 
 ## 许可
 

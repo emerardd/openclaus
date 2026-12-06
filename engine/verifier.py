@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-POLICY_FILES = ("core/prompts.py", "core/strategy.py")
+POLICY_FILES = ("core/prompts.py",)
 ALLOWED_POLICY_IMPORTS = frozenset({"collections", "random"})
 ALLOWED_TEST_IMPORTS = frozenset({"core", "pytest", "random"})
-CORE_TEST_MODULES = frozenset({"core.prompts", "core.strategy"})
+CORE_TEST_MODULES = frozenset({"core.prompts"})
 FORBIDDEN_CALLS = frozenset(
     {
         "breakpoint",
@@ -131,7 +131,7 @@ def _common_violation(node: ast.AST, *, private_import_modules: frozenset[str]) 
     Private attributes are rejected because allowlisted modules expose
     unrestricted ones (``random._os`` is ``os``, ``collections._sys`` is
     ``sys``).  Candidate tests may still import private policy helpers by name
-    from ``core.prompts`` or ``core.strategy``.
+    from ``core.prompts``.
     """
     if isinstance(node, ast.Call):
         name = node.func.id if isinstance(node.func, ast.Name) else None
@@ -215,13 +215,7 @@ def _check_policy_safety(root: Path) -> CheckResult:
 
 
 def _check_policy_contracts(root: Path) -> CheckResult:
-    expected = {
-        "core/prompts.py": {
-            "build_improvement_prompt": 3,
-            "build_review_prompt": 3,
-        },
-        "core/strategy.py": {"get_strategy": 2},
-    }
+    expected = {"core/prompts.py": {"build_improvement_prompt": 2}}
     for rel_path, functions in expected.items():
         tree = ast.parse((root / rel_path).read_text(encoding="utf-8"))
         found = {
@@ -250,10 +244,11 @@ def _check_policy_imports(root: Path) -> CheckResult:
     code = (
         "import sys; "
         f"sys.path.insert(0, {str(root)!r}); "
-        "from core import prompts, strategy; "
-        "assert callable(prompts.build_improvement_prompt); "
-        "assert callable(prompts.build_review_prompt); "
-        "assert callable(strategy.get_strategy)"
+        "from core import prompts; "
+        "files = {'core/prompts.py': 'X = 1\\n', 'core/journal.md': '# Journal\\n'}; "
+        "history = [{'generation': 1, 'goal': 'g', 'outcome': 'rejected', 'review': 'r'}]; "
+        "assert isinstance(prompts.build_improvement_prompt(files, history), str); "
+        "assert isinstance(prompts.build_improvement_prompt({}, []), str)"
     )
     result = subprocess.run(
         [sys.executable, "-I", "-c", code],

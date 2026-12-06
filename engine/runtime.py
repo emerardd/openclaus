@@ -9,7 +9,6 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
-from typing import Any
 
 
 class SafetyError(RuntimeError):
@@ -67,7 +66,7 @@ def commit_core(project_root: Path, message: str, expected_head: str) -> str:
     run_git(project_root, "add", "--", "core/")
     staged = run_git(project_root, "diff", "--cached", "--quiet", check=False)
     if staged.returncode == 0:
-        raise SafetyError("Candidate produced no staged changes")
+        raise RuntimeError("Candidate produced no staged changes")
     if staged.returncode != 1:
         raise SafetyError("Unable to inspect staged candidate changes")
     run_git(project_root, "commit", "-m", message)
@@ -76,17 +75,6 @@ def commit_core(project_root: Path, message: str, expected_head: str) -> str:
 
 def unstage_core(project_root: Path) -> None:
     run_git(project_root, "restore", "--staged", "--", "core/", check=False)
-
-
-def revert_candidate(project_root: Path, candidate_commit: str) -> str:
-    """Revert a failed candidate without rewriting branch history."""
-    if current_head(project_root) != candidate_commit:
-        raise SafetyError(
-            "HEAD moved after the candidate commit; refusing automatic rollback"
-        )
-    ensure_clean_worktree(project_root)
-    run_git(project_root, "revert", "--no-edit", candidate_commit)
-    return current_head(project_root)
 
 
 class EvolutionLock:
@@ -183,26 +171,3 @@ def pid_is_alive(pid: int) -> bool:
         return result == wait_timeout
     finally:
         kernel32.CloseHandle(handle)
-
-
-def write_json_atomic(path: Path, payload: dict[str, Any]) -> None:
-    temp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
-    with temp.open("w", encoding="utf-8", newline="\n") as handle:
-        json.dump(payload, handle, ensure_ascii=False)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temp, path)
-
-
-def read_ready_marker(path: Path, token: str, generation: int) -> dict[str, Any] | None:
-    try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (FileNotFoundError, OSError, json.JSONDecodeError):
-        return None
-    if payload.get("token") != token or payload.get("generation") != generation:
-        return None
-    try:
-        payload["pid"] = int(payload["pid"])
-    except (KeyError, TypeError, ValueError):
-        return None
-    return payload

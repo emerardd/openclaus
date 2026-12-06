@@ -5,7 +5,6 @@ __pycache__/
 .env
 .venv/
 uv.lock
-.evolve_*
 .openclaus.lock
 logs/
 backups/

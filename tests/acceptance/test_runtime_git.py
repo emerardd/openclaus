@@ -35,18 +35,15 @@ def test_safe_context_rejects_dirty_worktree(tmp_path: Path):
         runtime.ensure_safe_context(repo)
 
 
-def test_failed_candidate_is_reverted_without_history_rewrite(tmp_path: Path):
+def test_commit_core_refuses_moved_head(tmp_path: Path):
     repo = make_repo(tmp_path)
     base = runtime.current_head(repo)
-    policy = repo / "core" / "prompts.py"
-    policy.write_text("VALUE = 2\n", encoding="utf-8")
+    (repo / "core" / "prompts.py").write_text("VALUE = 2\n", encoding="utf-8")
+    runtime.run_git(repo, "commit", "-am", "human")
+    (repo / "core" / "prompts.py").write_text("VALUE = 3\n", encoding="utf-8")
 
-    candidate_commit = runtime.commit_core(repo, "candidate", base)
-    rollback_commit = runtime.revert_candidate(repo, candidate_commit)
-
-    assert rollback_commit != candidate_commit
-    assert policy.read_text(encoding="utf-8") == "VALUE = 1\n"
-    assert runtime.run_git(repo, "rev-list", "--count", "HEAD").stdout.strip() == "3"
+    with pytest.raises(runtime.SafetyError, match="HEAD changed"):
+        runtime.commit_core(repo, "candidate", base)
 
 
 def test_single_instance_lock_recovers_stale_pid(tmp_path: Path):

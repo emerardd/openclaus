@@ -90,7 +90,7 @@ def save_state(log_dir: Path, state: dict[str, Any]) -> None:
 def record_outcome(
     state: dict[str, Any],
     generation: int,
-    strategy: str,
+    goal: str,
     outcome: str,
     **metadata: Any,
 ) -> dict[str, Any]:
@@ -107,7 +107,7 @@ def record_outcome(
 
     entry: dict[str, Any] = {
         "generation": generation,
-        "strategy": strategy,
+        "goal": goal,
         "outcome": outcome,
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }

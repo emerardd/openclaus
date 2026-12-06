@@ -1,134 +1,73 @@
 """
-core/prompts.py - Prompt templates for the evolution engine.
-This file is intentionally evolvable - improving these prompts is one
-of the most impactful things the AI can do to improve itself.
+core/prompts.py - The prompt each generation of OpenClaus reads.
+
+Evolvable. This file and core/journal.md are how the AI shapes its own future
+generations.
 """
 
-# Use a variable for the fence so this source file never contains a literal
-# four-backtick line, which would confuse the parser in codemod.py.
-_FENCE = chr(96) * 4  # ````
+# Build the fence at runtime so this source never contains a bare four-backtick
+# line, which would confuse the response parser.
+_FENCE = chr(96) * 4
 
 _OUTCOME_LABELS = {
-    "deployed": "DEPLOYED successfully",
-    "generation_failed": "FAILED during model generation or review",
-    "rejected": "REJECTED by reviewer",
-    "validation_failed": "FAILED signature validation",
-    "verification_failed": "FAILED trusted verification",
-    "write_failed": "FAILED to write to disk",
-    "commit_failed": "FAILED to create the candidate commit",
-    "deploy_failed": "FAILED hot deploy",
-    "no_changes": "produced NO CHANGES",
-    "safety_stopped": "STOPPED by a runtime safety check",
+    "deployed": "KEPT",
+    "rejected": "NOT PREFERRED by the judge",
+    "verification_failed": "FAILED verification",
+    "no_changes": "NO CHANGES",
+    "generation_failed": "FAILED to generate or judge",
+    "write_failed": "FAILED to write",
+    "commit_failed": "FAILED to commit",
+    "safety_stopped": "STOPPED by a safety check",
 }
 
 
-def build_analysis_prompt(file_contents: dict[str, str]) -> str:
+def build_improvement_prompt(file_contents: dict[str, str], history: list | None = None) -> str:
     files_text = _format_files(file_contents)
-    return f"""You are an AI software engineer reviewing your own source code.
-Below are the Python source files that make up your evolvable modules.
-Analyze them for:
-- Bugs or error-prone patterns
-- Missing error handling
-- Performance issues
-- Code clarity problems
-- Missing features that would make the system more robust
-- Opportunities to improve the prompts themselves
+    history_text = _format_history(history or []) or "  (none yet)"
+    return f"""You are the current generation of OpenClaus, an experiment in AI
+self-improvement guided by the AI's own judgment and taste.
 
-FILES:
-{files_text}
+Read the files below, decide for yourself what is most worth changing, and
+change it. Nobody assigns you a task.
 
-Provide a concise analysis. Focus on the top 3 most impactful issues.
-Be specific and actionable.
-"""
+What you can change:
+- core/prompts.py - this prompt. It is what the next generation reads.
+- core/journal.md - your notebook. Keep whatever helps future generations:
+  what you value, what you tried, what you learned, what to try next.
+- core/tests/test_*.py - optional pytest tests for core/prompts.py.
 
+What happens to your proposal:
+- A judge model compares your version with the current one, blind and in both
+  orders, and keeps it only if it prefers yours both times.
+- A fixed verifier then checks syntax, safety rules, and tests before commit.
 
-def build_improvement_prompt(
-    file_contents: dict[str, str], strategy: str, history: list | None = None
-) -> str:
-    files_text = _format_files(file_contents)
-    history_section = ""
-    if history:
-        history_section = f"\nRECENT HISTORY (learn from past attempts — avoid repeating failures):\n{_format_history(history)}\n"
+Hard limits enforced by the verifier:
+- core/prompts.py must define build_improvement_prompt(file_contents, history)
+  returning a string.
+- Python may import only random and collections; tests may also import pytest
+  and core.prompts (private helpers by name: from core.prompts import _name).
+- No file, process, environment, or network access; no attribute access to
+  names starting with an underscore; no eval, exec, open, getattr, setattr,
+  hasattr, vars, dir, or type.
+- Never put a bare line of four backticks in Python source; use chr(96) * 4.
 
-    # Detect if any files are summaries (contain "    ...") and add a note
-    has_summaries = any("    ..." in content for content in file_contents.values())
-    summary_note = ""
-    if has_summaries:
-        summary_note = """
-NOTE: Files marked with "    ..." are summaries showing only signatures and imports.
-Focus your changes on the file(s) with full content shown.
-You may reference summaries to understand interfaces, but do NOT output modified versions of summary-only files.
-"""
+RECENT GENERATIONS:
+{history_text}
 
-    return f"""You improve OpenClaus's evolvable policy code. A separate trusted
-controller parses, verifies, commits, and deploys your proposal. Your task for
-this generation is:
-
-STRATEGY: {strategy}
-{history_section}
 CURRENT FILES:
 {files_text}
-{summary_note}
-Produce the improved versions of the files that need changing.
-Output ONLY the modified files using this EXACT format for each file:
 
-### FILE: core/filename.py
-{_FENCE}python
-# full file contents here
+Respond with one line first:
+GOAL: <what you chose to change and why>
+
+Then every file you change, complete, in this format:
+
+### FILE: core/journal.md
+{_FENCE}markdown
+full file contents
 {_FENCE}
 
-RULES:
-- IMPORTANT: Use exactly four backticks (````) to open and close code fences, NOT three
-- Do NOT place a line of four bare backticks inside Python strings; use chr(96)*4 to build the fence string at runtime if needed
-- Output the COMPLETE file contents, not just diffs or patches
-- You may modify only core/prompts.py, core/strategy.py, or core/tests/test_*.py
-- Never output engine/, bootstrap.py, config.yaml, requirements.txt, or tests/acceptance/
-- Preserve all existing public function signatures
-- Policy files may import only random or collections
-- Policy files must not perform file, process, environment, or network access
-- Never access attributes starting with an underscore (e.g. module._name); tests may
-  import private policy helpers by name, e.g. from core.prompts import _format_history
-- Do not call getattr, setattr, hasattr, vars, dir, or type
-- Keep changes focused on the stated strategy
-- Ensure all imports are valid Python
-- If a file doesn't need changes, omit it from your response
-"""
-
-
-def build_review_prompt(
-    original: dict[str, str], modified: dict[str, str], strategy: str
-) -> str:
-    original_text = _format_files(original)
-    modified_text = _format_files(modified)
-    return f"""You are a code reviewer. Determine if the proposed changes are safe and beneficial.
-
-STRATEGY that was applied: {strategy}
-
-Check for:
-1. Syntax errors
-2. Broken imports
-3. Logic errors that could crash the system
-4. Whether policy API contracts are preserved:
-   - core/strategy.py must have get_strategy(generation, history)
-   - core/prompts.py must preserve build_improvement_prompt and build_review_prompt
-5. Strategy alignment: Do the changes DIRECTLY implement the stated strategy?
-   REJECT if the changes are mostly unrelated to the strategy (e.g. adding error
-   handling or logging when the strategy asks for a different kind of change, or
-   adding docstrings when the strategy asks for new functionality). The diff must
-   address what the strategy explicitly describes.
-6. Trusted boundary: REJECT any proposal outside core/prompts.py,
-   core/strategy.py, or core/tests/test_*.py, and reject policy code that performs
-   file, process, environment, or network access.
-
-ORIGINAL FILES:
-{original_text}
-
-PROPOSED CHANGES:
-{modified_text}
-
-Respond with exactly one of:
-- APPROVED - followed by a brief reason
-- REJECTED - followed by the specific problems found
+Use four-backtick fences. Omit files you do not change.
 """
 
 
@@ -140,14 +79,15 @@ def _format_files(file_contents: dict[str, str]) -> str:
 
 
 def _format_history(history: list, limit: int = 10) -> str:
-    recent = history[-limit:]
     lines = []
-    for entry in recent:
-        gen = entry.get("generation", "?")
-        strat = entry.get("strategy", "")
+    for entry in history[-limit:]:
+        goal = str(entry.get("goal") or entry.get("strategy") or "")
+        if len(goal) > 160:
+            goal = goal[:157] + "..."
         outcome = entry.get("outcome", "")
-        label = _OUTCOME_LABELS.get(outcome, outcome)
-        # Truncate long strategy text for readability
-        strat_short = strat[:80] + "..." if len(strat) > 80 else strat
-        lines.append(f"  gen-{gen}: \"{strat_short}\" → {label}")
+        line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
+        detail = str(entry.get("error") or entry.get("review") or "").strip()
+        if outcome != "deployed" and detail:
+            line += "\n      " + " ".join(detail.split())[:300]
+        lines.append(line)
     return "\n".join(lines)
