@@ -69,7 +69,7 @@ READ → STRATEGY → GENERATE → MODEL REVIEW → SIGNATURE VALIDATE
 可信验证包括：
 
 1. `engine/` 和 `core/` 全部 Python 文件的语法解析；
-2. 策略文件静态规则：只允许 `random`、`collections` 导入，拒绝文件、进程、环境和网络相关入口；
+2. 策略文件静态规则：只允许 `random`、`collections` 导入，拒绝文件、进程、环境和网络相关入口；拒绝任何 `_` 开头的属性访问（`random._os` 就是 `os`）、`__` 开头的名字、`getattr`/`setattr`/`vars`/`type` 等反射调用，以及 `gi_frame`、`f_globals` 等帧内省属性。候选测试只能用 `from core.prompts import _helper` 这种按名导入的方式使用私有辅助函数；
 3. `get_strategy`、`build_improvement_prompt`、`build_review_prompt` 调用契约；
 4. 在清理敏感环境变量后的独立 Python 进程中导入策略模块；
 5. 运行候选测试与候选不可写的 `tests/acceptance/`。
@@ -90,7 +90,10 @@ write_failed
 verification_failed
 commit_failed
 deploy_failed
+safety_stopped
 ```
+
+`safety_stopped` 表示候选生成期间 HEAD 移动或工作区被改动，控制器记录结果后停止运行。
 
 `deploying` 不再作为成功记录。历史旧值会在加载时规范化，例如 `deploying`、`success` → `deployed`。
 
@@ -129,7 +132,9 @@ python scripts\verify.py
 python bootstrap.py --dry-run
 ```
 
-当前固定测试会覆盖写入边界、解析、签名保护、策略静态规则、状态迁移、分支保护、单实例锁、带身份的就绪标记以及 Git commit/revert 回滚。
+当前固定测试会覆盖写入边界、解析、签名保护、策略静态规则（含私有属性和内省逃逸）、状态迁移、分支保护、生成期间 HEAD 变化与脏工作区停止、跨进化线的备份轮转、单实例锁、带身份的就绪标记以及 Git commit/revert 回滚。真实子进程的热部署握手（`perform_hot_deploy` / `--replace`）目前还没有端到端测试。
+
+备份按修改时间轮转，本代刚创建的备份永远不会被清理，因此不同进化线重新从第 1 代编号也不会误删。
 
 ## 开启一条进化线
 
@@ -148,7 +153,10 @@ python bootstrap.py
 - 当前是 `main`、detached HEAD 或非 `evolve/*` 分支；
 - tracked 或 untracked 工作区不干净；
 - 另一个 OpenClaus 进程持有 `.openclaus.lock`；
-- Git HEAD 在候选生成过程中发生变化。
+- 两代之间分支被切换、工作区变脏（每代开始前都会重新检查，不消耗代数）；
+- Git HEAD 或工作区在候选生成过程中发生变化（从读取策略文件到写入、提交前都会核对，记为 `safety_stopped`）。
+
+自动回滚时如果 HEAD 已被移动，控制器会记录 `deploy_failed` 并停止，不会强行回滚。
 
 `--dry-run` 不受分支限制，因此可以在 `main` 上执行。
 

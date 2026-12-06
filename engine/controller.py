@@ -54,6 +54,13 @@ def _run_locked(config: dict, branch: str) -> None:
         _log(f"Trusted controller starting on {branch} at generation {generation}")
 
         while generation < maximum:
+            # Re-check before consuming a generation number: a human commit,
+            # branch switch, or uncommitted edit between generations stops the run.
+            live_branch, expected_head = runtime.ensure_safe_context(PROJECT_ROOT)
+            if live_branch != branch:
+                raise runtime.SafetyError(
+                    f"Branch changed from {branch} to {live_branch}; refusing to continue"
+                )
             generation += 1
             started = time.monotonic()
             _log(f"GENERATION {generation}")
@@ -110,10 +117,15 @@ def _run_locked(config: dict, branch: str) -> None:
                 _pause(delay)
                 continue
 
-            expected_head = runtime.current_head(PROJECT_ROOT)
+            try:
+                _ensure_unchanged(expected_head)
+            except runtime.SafetyError as exc:
+                _finish(state, generation, chosen_strategy, "safety_stopped", started, error=str(exc))
+                raise
+
             backup_path = candidate.backup_current(PROJECT_ROOT, generation)
             candidate.cleanup_old_backups(
-                PROJECT_ROOT, int(safety_config.get("max_backups", 20))
+                PROJECT_ROOT, int(safety_config.get("max_backups", 20)), keep=backup_path
             )
             try:
                 candidate.write_files(PROJECT_ROOT, proposed)
@@ -153,6 +165,19 @@ def _run_locked(config: dict, branch: str) -> None:
                     f"gen-{generation}: {chosen_strategy[:60]}",
                     expected_head,
                 )
+            except runtime.SafetyError as exc:
+                runtime.unstage_core(PROJECT_ROOT)
+                candidate.restore_backup(PROJECT_ROOT, backup_path)
+                _finish(
+                    state,
+                    generation,
+                    chosen_strategy,
+                    "safety_stopped",
+                    started,
+                    error=str(exc),
+                    changed_files=sorted(proposed),
+                )
+                raise
             except Exception as exc:
                 runtime.unstage_core(PROJECT_ROOT)
                 candidate.restore_backup(PROJECT_ROOT, backup_path)
@@ -187,7 +212,21 @@ def _run_locked(config: dict, branch: str) -> None:
             if deployed:
                 return
 
-            rollback_commit = runtime.revert_candidate(PROJECT_ROOT, commit)
+            try:
+                rollback_commit = runtime.revert_candidate(PROJECT_ROOT, commit)
+            except runtime.SafetyError as exc:
+                # Replace a possibly recorded "deployed" outcome before stopping.
+                _finish(
+                    state,
+                    generation,
+                    chosen_strategy,
+                    "deploy_failed",
+                    started,
+                    commit=commit,
+                    error=f"{detail}; automatic rollback refused: {exc}",
+                    changed_files=sorted(proposed),
+                )
+                raise
             _finish(
                 state,
                 generation,
@@ -204,6 +243,16 @@ def _run_locked(config: dict, branch: str) -> None:
         _log(f"Reached max_generations ({maximum}). Stopping.")
     finally:
         brain.close()
+
+
+def _ensure_unchanged(expected_head: str) -> None:
+    """Refuse to write a candidate built from a stale or edited tree."""
+    head = runtime.current_head(PROJECT_ROOT)
+    if head != expected_head:
+        raise runtime.SafetyError(
+            f"HEAD moved from {expected_head[:12]} to {head[:12]} during candidate generation"
+        )
+    runtime.ensure_clean_worktree(PROJECT_ROOT)
 
 
 def perform_hot_deploy(generation: int, timeout: int, on_ready) -> tuple[bool, str]:

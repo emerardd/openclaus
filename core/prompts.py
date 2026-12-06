@@ -18,6 +18,7 @@ _OUTCOME_LABELS = {
     "commit_failed": "FAILED to create the candidate commit",
     "deploy_failed": "FAILED hot deploy",
     "no_changes": "produced NO CHANGES",
+    "safety_stopped": "STOPPED by a runtime safety check",
 }
 
 
@@ -85,6 +86,9 @@ RULES:
 - Preserve all existing public function signatures
 - Policy files may import only random or collections
 - Policy files must not perform file, process, environment, or network access
+- Never access attributes starting with an underscore (e.g. module._name); tests may
+  import private policy helpers by name, e.g. from core.prompts import _format_history
+- Do not call getattr, setattr, hasattr, vars, dir, or type
 - Keep changes focused on the stated strategy
 - Ensure all imports are valid Python
 - If a file doesn't need changes, omit it from your response

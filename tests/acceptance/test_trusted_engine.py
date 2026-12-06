@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -137,3 +138,45 @@ def test_targeting_summarizes_non_target_policy():
 
     assert result["core/prompts.py"] == files["core/prompts.py"]
     assert "..." in result["core/strategy.py"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import random\ndef f():\n    return random._os.system('x')\n",
+        "import collections\ndef f():\n    return collections._sys.modules\n",
+        "from random import _os\n",
+        "def f():\n    return getattr((), 'x')\n",
+        "def f():\n    return __builtins__\n",
+        "def f():\n    g = (i for i in ())\n    return g.gi_frame.f_globals\n",
+    ],
+)
+def test_policy_safety_rejects_private_and_introspection_escapes(source: str):
+    assert verifier.check_policy_source("core/strategy.py", source).ok is False
+
+
+def test_candidate_test_may_import_private_policy_helper_by_name():
+    allowed = "from core.prompts import _format_history\ndef test_x():\n    assert _format_history([]) == ''\n"
+    attribute = "from core import prompts\ndef test_x():\n    assert prompts._format_history([]) == ''\n"
+    wrapper = "from core import codemod\ndef test_x():\n    assert codemod\n"
+
+    assert verifier.check_candidate_test_source("core/tests/test_a.py", allowed).ok is True
+    assert verifier.check_candidate_test_source("core/tests/test_a.py", attribute).ok is False
+    assert verifier.check_candidate_test_source("core/tests/test_a.py", wrapper).ok is False
+
+
+def test_backup_rotation_keeps_fresh_backup_across_evolve_lines(tmp_path: Path):
+    (tmp_path / "core").mkdir()
+    (tmp_path / "core" / "prompts.py").write_text("X = 1\n", encoding="utf-8")
+    for generation in range(8, 33):
+        stale = tmp_path / "backups" / f"gen_{generation:04d}_20260322_150000_000000"
+        stale.mkdir(parents=True)
+        os.utime(stale, (1_700_000_000 + generation, 1_700_000_000 + generation))
+
+    fresh = candidate.backup_current(tmp_path, 1)
+    candidate.cleanup_old_backups(tmp_path, 20, keep=fresh)
+
+    assert fresh.is_dir()
+    assert len(list((tmp_path / "backups").iterdir())) == 20
+    assert not (tmp_path / "backups" / "gen_0008_20260322_150000_000000").exists()
+    candidate.restore_backup(tmp_path, fresh)

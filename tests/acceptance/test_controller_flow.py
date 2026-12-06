@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from engine import controller, runtime
 
 
@@ -139,3 +141,39 @@ def test_model_failure_still_advances_generation(tmp_path: Path, monkeypatch):
     assert [entry["outcome"] for entry in persisted["history"]] == ["generation_failed"]
     assert "503 UNAVAILABLE" in persisted["history"][0]["error"]
     assert runtime.run_git(repo, "rev-list", "--count", "HEAD").stdout.strip() == "1"
+
+
+HUMAN_PROMPTS = ORIGINAL_PROMPTS.replace("'old'", "'human'")
+
+
+def test_head_moving_during_generation_stops_without_writing(tmp_path: Path, monkeypatch):
+    repo = make_repo(tmp_path)
+    configure_controller(monkeypatch, repo)
+
+    class HumanCommitsMidGeneration(FakeBrain):
+        def generate_improvement(self, files, strategy, history):
+            (repo / "core" / "prompts.py").write_text(HUMAN_PROMPTS, encoding="utf-8")
+            runtime.run_git(repo, "commit", "-am", "human edit")
+            return super().generate_improvement(files, strategy, history)
+
+    monkeypatch.setattr(controller, "Brain", HumanCommitsMidGeneration)
+
+    with pytest.raises(runtime.SafetyError, match="HEAD moved"):
+        controller._run_locked(config(), "evolve/test")
+
+    persisted = read_state(repo)
+    assert [entry["outcome"] for entry in persisted["history"]] == ["safety_stopped"]
+    assert (repo / "core" / "prompts.py").read_text(encoding="utf-8") == HUMAN_PROMPTS
+    assert runtime.run_git(repo, "status", "--porcelain").stdout == ""
+
+
+def test_dirty_worktree_between_generations_stops_before_next_generation(tmp_path: Path, monkeypatch):
+    repo = make_repo(tmp_path)
+    configure_controller(monkeypatch, repo)
+    (repo / "core" / "notes.py").write_text("# human work in progress\n", encoding="utf-8")
+
+    with pytest.raises(runtime.SafetyError, match="dirty worktree"):
+        controller._run_locked(config(), "evolve/test")
+
+    assert not (repo / "logs" / "state.json").exists()
+    assert (repo / "core" / "notes.py").exists()

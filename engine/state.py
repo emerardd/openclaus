@@ -22,6 +22,7 @@ FINAL_OUTCOMES = frozenset(
         "verification_failed",
         "commit_failed",
         "deploy_failed",
+        "safety_stopped",
     }
 )
 

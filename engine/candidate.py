@@ -116,6 +116,8 @@ def backup_current(project_root: Path, generation: int) -> Path:
         backup_path,
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo", ".pytest_cache"),
     )
+    # copytree preserves child mtimes; stamp the directory itself as newest.
+    os.utime(backup_path)
     return backup_path
 
 
@@ -130,12 +132,25 @@ def restore_backup(project_root: Path, backup_path: Path) -> None:
     shutil.copytree(backup_dir, core_dir)
 
 
-def cleanup_old_backups(project_root: Path, max_backups: int) -> None:
+def cleanup_old_backups(
+    project_root: Path, max_backups: int, keep: Path | None = None
+) -> None:
+    """Remove the oldest backups by modification time, never removing *keep*.
+
+    Generation numbers restart on every evolve branch, so names are not a
+    reliable age order across evolution lines.
+    """
     backup_dir = project_root / "backups"
     backup_dir.mkdir(parents=True, exist_ok=True)
     limit = max(1, int(max_backups))
-    entries = sorted(path for path in backup_dir.iterdir() if path.is_dir() and path.name.startswith("gen_"))
-    for oldest in entries[:-limit]:
+    protected = keep.resolve() if keep is not None else None
+    entries = sorted(
+        (path for path in backup_dir.iterdir() if path.is_dir() and path.name.startswith("gen_")),
+        key=lambda path: (path.stat().st_mtime_ns, path.name),
+    )
+    excess = max(0, len(entries) - limit)
+    removable = [path for path in entries if path.resolve() != protected]
+    for oldest in removable[:excess]:
         if oldest.resolve().parent != backup_dir.resolve():
             raise ValueError(f"Refusing to remove unexpected backup path: {oldest}")
         shutil.rmtree(oldest)

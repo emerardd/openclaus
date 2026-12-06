@@ -126,7 +126,13 @@ def main(argv: list[str] | None = None) -> int:
             raise SystemExit("[BOOTSTRAP] Invalid replacement handshake")
         if args.dry_run:
             raise SystemExit("[BOOTSTRAP] --dry-run cannot be combined with --replace")
-        replacement_start(args.replace, args.token, args.generation)
+        from engine.runtime import SafetyError
+
+        try:
+            replacement_start(args.replace, args.token, args.generation)
+        except SafetyError as exc:
+            print(f"[BOOTSTRAP] SAFETY STOP: {exc}")
+            return 2
         return 0
 
     print("[BOOTSTRAP] OpenClaus trusted runtime starting...")

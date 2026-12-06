@@ -13,17 +13,45 @@ from pathlib import Path
 POLICY_FILES = ("core/prompts.py", "core/strategy.py")
 ALLOWED_POLICY_IMPORTS = frozenset({"collections", "random"})
 ALLOWED_TEST_IMPORTS = frozenset({"core", "pytest", "random"})
+CORE_TEST_MODULES = frozenset({"core.prompts", "core.strategy"})
 FORBIDDEN_CALLS = frozenset(
     {
         "breakpoint",
         "compile",
+        "delattr",
+        "dir",
         "eval",
         "exec",
+        "getattr",
         "globals",
+        "hasattr",
         "input",
         "locals",
         "open",
+        "setattr",
+        "type",
+        "vars",
         "__import__",
+    }
+)
+# Introspection attributes that reach frames, code objects, or module globals
+# without a leading underscore.
+FORBIDDEN_ATTRIBUTES = frozenset(
+    {
+        "ag_code",
+        "ag_frame",
+        "cr_code",
+        "cr_frame",
+        "f_back",
+        "f_builtins",
+        "f_code",
+        "f_globals",
+        "f_locals",
+        "gi_code",
+        "gi_frame",
+        "gi_yieldfrom",
+        "tb_frame",
+        "tb_next",
     }
 )
 
@@ -91,17 +119,36 @@ def check_policy_source(rel_path: str, source: str) -> CheckResult:
                 return CheckResult(
                     "policy_safety", False, f"Disallowed import from '{node.module}' in {rel_path}"
                 )
-        elif isinstance(node, ast.Call):
-            name = node.func.id if isinstance(node.func, ast.Name) else None
-            if name in FORBIDDEN_CALLS:
-                return CheckResult(
-                    "policy_safety", False, f"Disallowed call '{name}' in {rel_path}"
-                )
-        elif isinstance(node, ast.Attribute) and node.attr.startswith("__"):
-            return CheckResult(
-                "policy_safety", False, f"Disallowed dunder attribute '{node.attr}' in {rel_path}"
-            )
+        violation = _common_violation(node, private_import_modules=frozenset())
+        if violation:
+            return CheckResult("policy_safety", False, f"{violation} in {rel_path}")
     return CheckResult("policy_safety", True, f"Static policy rules passed for {rel_path}")
+
+
+def _common_violation(node: ast.AST, *, private_import_modules: frozenset[str]) -> str | None:
+    """Rules shared by policy files and candidate tests.
+
+    Private attributes are rejected because allowlisted modules expose
+    unrestricted ones (``random._os`` is ``os``, ``collections._sys`` is
+    ``sys``).  Candidate tests may still import private policy helpers by name
+    from ``core.prompts`` or ``core.strategy``.
+    """
+    if isinstance(node, ast.Call):
+        name = node.func.id if isinstance(node.func, ast.Name) else None
+        if name in FORBIDDEN_CALLS:
+            return f"Disallowed call '{name}'"
+    elif isinstance(node, ast.Attribute):
+        if node.attr.startswith("_"):
+            return f"Disallowed private attribute '{node.attr}'"
+        if node.attr in FORBIDDEN_ATTRIBUTES:
+            return f"Disallowed introspection attribute '{node.attr}'"
+    elif isinstance(node, ast.Name) and node.id.startswith("__"):
+        return f"Disallowed dunder name '{node.id}'"
+    elif isinstance(node, ast.ImportFrom) and node.module not in private_import_modules:
+        private = [alias.name for alias in node.names if alias.name.startswith("_")]
+        if private:
+            return f"Disallowed private import {private} from '{node.module}'"
+    return None
 
 
 def check_candidate_test_source(rel_path: str, source: str) -> CheckResult:
@@ -114,7 +161,7 @@ def check_candidate_test_source(rel_path: str, source: str) -> CheckResult:
             modules = {alias.name for alias in node.names}
             roots = {module.split(".", 1)[0] for module in modules}
             unsafe_core = any(
-                module.startswith("core.") and module not in {"core.prompts", "core.strategy"}
+                (module == "core" or module.startswith("core.")) and module not in CORE_TEST_MODULES
                 for module in modules
             )
             if not roots.issubset(ALLOWED_TEST_IMPORTS) or unsafe_core:
@@ -122,21 +169,21 @@ def check_candidate_test_source(rel_path: str, source: str) -> CheckResult:
                     "candidate_test_safety", False, f"Disallowed test import in {rel_path}: {sorted(modules)}"
                 )
         elif isinstance(node, ast.ImportFrom):
-            root = (node.module or "").split(".", 1)[0]
-            if node.level or root not in ALLOWED_TEST_IMPORTS or (node.module or "").startswith("core.") and node.module not in {"core.prompts", "core.strategy"}:
+            module = node.module or ""
+            root = module.split(".", 1)[0]
+            unsafe_core = (
+                module.startswith("core.") and module not in CORE_TEST_MODULES
+            ) or (
+                module == "core"
+                and any(f"core.{alias.name}" not in CORE_TEST_MODULES for alias in node.names)
+            )
+            if node.level or root not in ALLOWED_TEST_IMPORTS or unsafe_core:
                 return CheckResult(
                     "candidate_test_safety", False, f"Disallowed test import from '{node.module}' in {rel_path}"
                 )
-        elif isinstance(node, ast.Call):
-            name = node.func.id if isinstance(node.func, ast.Name) else None
-            if name in FORBIDDEN_CALLS:
-                return CheckResult(
-                    "candidate_test_safety", False, f"Disallowed test call '{name}' in {rel_path}"
-                )
-        elif isinstance(node, ast.Attribute) and node.attr.startswith("__"):
-            return CheckResult(
-                "candidate_test_safety", False, f"Disallowed dunder attribute '{node.attr}' in {rel_path}"
-            )
+        violation = _common_violation(node, private_import_modules=CORE_TEST_MODULES)
+        if violation:
+            return CheckResult("candidate_test_safety", False, f"{violation} in {rel_path}")
     return CheckResult("candidate_test_safety", True, f"Static candidate-test rules passed for {rel_path}")
 
 
