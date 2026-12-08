@@ -100,6 +100,30 @@ def test_state_normalizes_legacy_success(tmp_path: Path):
     assert loaded["history"][0]["outcome"] == "deployed"
 
 
+@pytest.mark.parametrize(("generation", "failure"), [(2, "deploy_failed"), ("2", "commit_failed")])
+def test_state_prefers_final_legacy_outcome(tmp_path: Path, generation: int | str, failure: str):
+    provisional = {"generation": generation, "outcome": "deploying", "timestamp": "before"}
+    final = {"generation": 2, "outcome": failure, "timestamp": "after", "error": "rolled back"}
+    rejected = {"generation": 3, "outcome": "rejected"}
+    history = [provisional, rejected, final]
+    payload = {"branch": "evolve/test", "generation": 3, "history": history}
+    (tmp_path / "state.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = state.load_state(tmp_path, "evolve/test")
+
+    assert loaded["history"] == [rejected, final]
+    state.save_state(tmp_path, loaded)
+    assert state.load_state(tmp_path, "evolve/test") == loaded
+
+
+def test_state_does_not_merge_unnumbered_history(tmp_path: Path):
+    history = [{"outcome": "rejected", "goal": goal} for goal in ("first", "second")]
+    payload = {"branch": "evolve/test", "history": history}
+    (tmp_path / "state.json").write_text(json.dumps(payload), encoding="utf-8")
+
+    assert state.load_state(tmp_path, "evolve/test")["history"] == history
+
+
 def test_state_archives_another_branch_without_overwrite(tmp_path: Path):
     previous = state.fresh_state("evolve/old")
     state.record_outcome(previous, 1, "s", "deployed")
