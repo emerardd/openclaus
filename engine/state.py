@@ -62,7 +62,7 @@ def load_state(log_dir: Path, branch: str) -> dict[str, Any]:
 
     normalized = fresh_state(branch)
     normalized["generation"] = int(state.get("generation", 0))
-    normalized["history"] = [_normalize_entry(entry) for entry in state.get("history", [])]
+    normalized["history"] = _normalize_history(state.get("history", []))
     return normalized
 
 
@@ -125,11 +125,26 @@ def record_outcome(
     return entry
 
 
-def _normalize_entry(entry: dict[str, Any]) -> dict[str, Any]:
-    normalized = dict(entry)
-    outcome = str(normalized.get("outcome", "generation_failed"))
-    normalized["outcome"] = _LEGACY_OUTCOMES.get(outcome, outcome)
-    return normalized
+def _normalize_history(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    # Legacy writers appended a second row if a provisional `deploying` failed.
+    # Keep the last row for each generation, in its original position.
+    seen: set[int] = set()
+    result = []
+    for entry in reversed(history):
+        normalized = dict(entry)
+        try:
+            generation = int(str(normalized.get("generation", "")))
+        except ValueError:
+            generation = 0  # No identifiable generation; preserve the row.
+        if generation > 0:
+            if generation in seen:
+                continue
+            seen.add(generation)
+        outcome = str(normalized.get("outcome", "generation_failed"))
+        normalized["outcome"] = _LEGACY_OUTCOMES.get(outcome, outcome)
+        result.append(normalized)
+    result.reverse()
+    return result
 
 
 def _validate_shape(state: Any, source: Path) -> None:
