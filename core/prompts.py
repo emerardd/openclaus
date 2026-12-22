@@ -121,7 +121,9 @@ def _format_history(history: list, limit: int = 10) -> str:
                 explanation = first[len(prefix):].strip().splitlines()
                 if explanation and explanation[-1].strip().upper() == "WINNER: B":
                     explanation.pop()
-                reason = " ".join(" ".join(explanation).split())[:160]
+                reason = " ".join(" ".join(explanation).split())
+                if len(reason) > 160:
+                    reason = reason[:159].rstrip() + "…"
                 if reason:
                     latest_kept_reason = (len(lines), reason)
         elif detail:
@@ -129,5 +131,5 @@ def _format_history(history: list, limit: int = 10) -> str:
         lines.append(line)
     if latest_kept_reason is not None:
         index, reason = latest_kept_reason
-        lines[index] += "\n      One judge preferred it because: " + reason
+        lines[index] += "\n      One judge (A=previous, B=kept): " + reason
     return "\n".join(lines)

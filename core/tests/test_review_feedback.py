@@ -54,3 +54,12 @@ def test_only_latest_available_kept_reason_is_shown_as_one_judgment():
     assert excerpt.index("gen-5") < excerpt.index("Keeps the units.") < excerpt.index("gen-6")
     assert "Old reason." not in excerpt and "Other judge." not in excerpt
     assert "WINNER:" not in excerpt
+
+
+def test_kept_excerpt_decodes_blind_labels_and_marks_truncation():
+    reason = "A mentions units. B preserves the units. " + "Supporting detail. " * 18
+    record = {"outcome": "deployed", "review": "[candidate as B: preferred] " + reason}
+    excerpt = _format_history([record]).splitlines()[-1]
+    assert "A=previous" in excerpt and "B=kept" in excerpt
+    quote = excerpt[excerpt.index("A mentions units."):]
+    assert quote.endswith("…") and len(quote) <= 160
