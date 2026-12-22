@@ -77,6 +77,26 @@ def _format_files(file_contents: dict[str, str]) -> str:
     return "\n\n".join(parts)
 
 
+def _review_excerpt(review: str) -> str:
+    flat = " ".join(review.split())
+    if len(flat) <= 300:
+        return flat
+    before, separator, after = review.partition("\n\n[candidate as A: ")
+    if not separator or not before.startswith("[candidate as B: "):
+        return flat[:297] + "..."
+    first = " ".join(before.split())
+    second = "[candidate as A: " + " ".join(after.split())
+    # Let the shorter order donate unused space to the longer order.
+    available = 297  # 300 less the separator " | "
+    first_limit = min(len(first), max(148, available - len(second)))
+    second_limit = available - first_limit
+    if len(first) > first_limit:
+        first = first[:first_limit - 3] + "..."
+    if len(second) > second_limit:
+        second = second[:second_limit - 3] + "..."
+    return first + " | " + second
+
+
 def _format_history(history: list, limit: int = 10) -> str:
     visible = history[-limit:] if limit > 0 else []
     lines = []
@@ -89,7 +109,7 @@ def _format_history(history: list, limit: int = 10) -> str:
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         error = entry.get("error")
-        detail = " ".join(str(error or entry.get("review") or "").split())
+        detail = " ".join(str(error).split()) if error else _review_excerpt(str(entry.get("review") or ""))
         if detail:
             # Test output often names the check first and gives the cause last.
             if error and len(detail) > 300:
