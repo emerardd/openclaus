@@ -86,8 +86,16 @@ def _format_history(history: list, limit: int = 10) -> str:
             goal = goal[:157] + "..."
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
-        detail = str(entry.get("error") or entry.get("review") or "").strip()
+        error = entry.get("error")
+        detail = " ".join(str(error or entry.get("review") or "").split())[:300]
+        if outcome == "rejected" and not error:
+            first, separator, second = str(entry.get("review") or "").partition("\n\n[candidate as A: ")
+            if first.startswith("[candidate as B: ") and separator:
+                # Reserve room for both comparisons even if the first is long.
+                left = " ".join(first.split())[:149]
+                right = " ".join(("[candidate as A: " + second).split())[:149]
+                detail = left + "; " + right
         if outcome != "deployed" and detail:
-            line += "\n      " + " ".join(detail.split())[:300]
+            line += "\n      " + detail
         lines.append(line)
     return "\n".join(lines)
