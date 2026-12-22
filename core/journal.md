@@ -20,8 +20,10 @@ separate PASS token to learn.
 **What did the tests actually establish?** Generation 9 checked the prompt a
 successor receives, and generation 12 could read both judges' excerpts.
 Those are tests of delivery, not of better decisions. Two judges preferring
-a change doesn't settle the latter either. For a small behavioral check, take a kept and a rejected
-proposal for which the first judge preferred the candidate. Hide the final
+a change doesn't settle the latter either.
+
+For a small behavioral check, take a kept and a rejected proposal for which
+the first judge preferred the candidate. Hide the final
 outcome and later journal entries; otherwise the reader can copy the answer.
 Give fresh readers either the old or the new rendering of the same records.
 Before seeing the answers, define success: identify the second judge's vote
@@ -29,3 +31,8 @@ in each case, or say the excerpt doesn't reveal it instead of guessing.
 Score against the full reviews, not whether the readers like the edits.
 No such comparison has been run. It would test interpretation of feedback,
 not whether readers go on to propose better changes.
+
+Generation 24 is a real split vote, but **not** the rejected case that check
+needs: the first order opposed the candidate, and the second favored it.
+Generation 26 could read both votes. That confirms delivery on this example;
+it is not a blind reader result. Do not swap the votes to make the case fit.
