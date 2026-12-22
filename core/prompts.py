@@ -88,8 +88,12 @@ def _format_history(history: list, limit: int = 10) -> str:
             goal = goal[:157] + "..."
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
-        detail = str(entry.get("error") or entry.get("review") or "").strip()
+        error = entry.get("error")
+        detail = " ".join(str(error or entry.get("review") or "").split())
         if detail:
-            line += "\n      " + " ".join(detail.split())[:300]
+            # Test output often names the check first and gives the cause last.
+            if error and len(detail) > 300:
+                detail = detail[:120] + " ... " + detail[-175:]
+            line += "\n      " + detail[:300]
         lines.append(line)
     return "\n".join(lines)
