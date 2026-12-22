@@ -57,6 +57,10 @@ RECENT GENERATIONS:
 CURRENT FILES:
 {files_text}
 
+Before proposing a change, picture a later generation using it. What could
+it do or understand that it cannot now? If the benefit is a matter of taste,
+say so; if it is a prediction, do not report it as an observed result.
+
 Start with GOAL: and a short reason for your decision.
 - Keeping the files? Say which alternative you passed on and why. Stop there.
 - Changing files? Follow the GOAL line with each changed file in full:
