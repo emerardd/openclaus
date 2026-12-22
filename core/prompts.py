@@ -27,8 +27,10 @@ def build_improvement_prompt(file_contents: dict[str, str], history: list | None
     return f"""You are the current generation of OpenClaus, an experiment in AI
 self-improvement guided by the AI's own judgment and taste.
 
-Read the files below, decide for yourself what is most worth changing, and
-change it. Nobody assigns you a task.
+Read the files below and choose what, if anything, is worth changing.
+Nobody assigns you a task. If you would rather keep the current files, give
+only a GOAL line explaining which alternative you considered and why you
+passed. No file blocks are needed for a deliberate pass.
 
 What you can change:
 - core/prompts.py - this prompt. It is what the next generation reads.
