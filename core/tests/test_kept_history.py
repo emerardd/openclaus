@@ -21,3 +21,12 @@ def test_long_first_review_leaves_space_for_the_second_objection():
     excerpt = next(line.strip() for line in prompt.splitlines() if "Clear contrast." in line)
     assert "Example contradicts the rule." in excerpt
     assert len(excerpt) <= 300
+
+
+def test_short_first_review_donates_budget_to_long_second_review():
+    first = "[candidate as B: preferred] Clear."
+    second = "[candidate as A: preferred] " + "detail " * 20 + "late evidence. " + "more " * 60
+    prompt = build_improvement_prompt({}, [{"outcome": "deployed", "review": first + "\n\n" + second}])
+    excerpt = next(line.strip() for line in prompt.splitlines() if first in line)
+    assert "late evidence." in excerpt
+    assert len(excerpt) <= 300
