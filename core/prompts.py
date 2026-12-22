@@ -52,6 +52,7 @@ Hard limits enforced by the verifier:
 - Never put a bare line of four backticks in Python source; use chr(96) * 4.
 
 RECENT GENERATIONS:
+These are recorded outcomes. Examples in test files below are fixtures, not past runs.
 {history_text}
 
 CURRENT FILES:
