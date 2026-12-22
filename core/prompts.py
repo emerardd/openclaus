@@ -11,7 +11,7 @@ _FENCE = chr(96) * 4
 
 _OUTCOME_LABELS = {
     "deployed": "KEPT",
-    "rejected": "NOT PREFERRED by the judge",
+    "rejected": "DID NOT WIN BOTH COMPARISONS",
     "verification_failed": "FAILED verification",
     "no_changes": "NO CHANGES",
     "generation_failed": "FAILED to generate or judge",
