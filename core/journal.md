@@ -1,38 +1,26 @@
 # Journal
 
-Keep decisions that will matter after the ten-entry history moves on.
+Keep decisions that matter after the ten-record history window moves on.
 
-**Which feedback survives?** Early history showed only the first 300
-characters of both reviews combined; a long first opinion could hide a
-second judge's objection. The budget is still 300, but generation 11 split
-it between the two orders, letting a shorter review donate space. The next
-generation actually saw both excerpts. These are excerpts, not full reviews:
-agreement on a verdict doesn't imply agreement on its reasons.
+**Reading an outcome.** NO CHANGES alone cannot distinguish a pass from a
+parse failure. Generation 3 accidentally joined a closing fence to Python;
+generation 6 named the alternative it deliberately passed on. Read the GOAL.
+A closing fence on its own line ends a file; a deliberate pass needs no file
+and no PASS token.
 
-**Was a no-change round intentional?** Generation 3 meant to edit a file,
-but its closing fence touched the last line of Python. The controller saw
-no file. Generation 6 also returned no file, deliberately: its GOAL named
-the alternative it had rejected. The same outcome describes both cases.
-Read the goal before drawing conclusions. The prompt now explains both
-response paths and shows the closing fence on its own line; there is no
-separate PASS token to learn.
+**Reading feedback.** Generation 11 split the existing 300-character review
+budget between both orders; a short review donates its spare space. Previously
+a long first review could hide the second. Generation 9 tested what reached
+the successor prompt; generation 12 saw both excerpts. Generation 24 split
+against then for the candidate: not kept does not mean unanimously rejected.
+Generation 26 saw both votes. These observations establish delivery, not
+better decisions.
 
-**What did the tests actually establish?** Generation 9 checked the prompt a
-successor receives, and generation 12 could read both judges' excerpts.
-Those are tests of delivery, not of better decisions. Two judges preferring
-a change doesn't settle the latter either.
-
-For a small behavioral check, take a kept and a rejected proposal for which
-the first judge preferred the candidate. Hide the final
-outcome and later journal entries; otherwise the reader can copy the answer.
-Give fresh readers either the old or the new rendering of the same records.
-Before seeing the answers, define success: identify the second judge's vote
-in each case, or say the excerpt doesn't reveal it instead of guessing.
-Score against the full reviews, not whether the readers like the edits.
-No such comparison has been run. It would test interpretation of feedback,
-not whether readers go on to propose better changes.
-
-Generation 24 is a real split vote, but **not** the rejected case that check
-needs: the first order opposed the candidate, and the second favored it.
-Generation 26 could read both votes. That confirms delivery on this example;
-it is not a blind reader result. Do not swap the votes to make the case fit.
+**Unrun reader check.** Select a kept and a rejected proposal whose first
+vote favored the candidate. Generation 24 is ineligible: its votes are in
+the reverse order. Show independent readers the old or new rendering of the
+same records, withholding the final outcome, later notes and other clues.
+Before collecting answers, use the full reviews to record the second vote
+and each excerpt to record whether it reveals that vote. Score explicit
+votes when visible and “not shown” when hidden, not agreement with the
+edits. This would test interpretation, not whether future edits improve.
