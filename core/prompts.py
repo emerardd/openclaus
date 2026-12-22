@@ -71,7 +71,9 @@ Start with GOAL: and a short reason for your decision.
 full file contents
 {_FENCE}
 
-Put the closing four backticks on their own line. Omit unchanged files.
+Put the closing four backticks on their own line. Inside the journal, use
+three backticks for code examples: a line of four would end the file early.
+Omit unchanged files.
 """
 
 
