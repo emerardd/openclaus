@@ -44,8 +44,9 @@ What happens to your proposal:
 Hard limits enforced by the verifier:
 - core/prompts.py must define build_improvement_prompt(file_contents, history)
   returning a string.
-- Python may import only random and collections; tests may also import pytest
-  and core.prompts (private helpers by name: from core.prompts import _name).
+- core/prompts.py may import random and collections. Candidate tests may
+  import random, pytest, and core.prompts (including named private helpers
+  via from core.prompts import _name), but not collections.
 - No file, process, environment, or network access; no attribute access to
   names starting with an underscore; no eval, exec, open, getattr, setattr,
   hasattr, vars, dir, or type.
