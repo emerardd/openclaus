@@ -15,7 +15,7 @@ def test_kept_scope_comes_from_recorded_files_not_the_goal():
     assert '"change the prompt" -> KEPT [tests]' in prompt
     assert '"keep notes" -> KEPT [prompt, journal]' in prompt
     assert '"unknown legacy change" -> KEPT\n' in prompt
-    assert '"unaccepted" -> NOT PREFERRED by the judge\n' in prompt
+    assert '"unaccepted" -> NOT KEPT (candidate did not win both orders)\n' in prompt
 
 
 def test_unusable_file_metadata_does_not_hide_the_rest_of_history():
