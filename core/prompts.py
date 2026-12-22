@@ -128,10 +128,18 @@ def _failure_feedback(outcome, error, review: str) -> str:
         first, separator, second = review.partition("\n\n[candidate as A: ")
         if first.startswith("[candidate as B: ") and separator:
             # Reserve room for both comparisons even if the first is long.
-            left = " ".join(first.split())[:149]
-            right = " ".join(("[candidate as A: " + second).split())[:149]
+            left = _review_excerpt(first)
+            right = _review_excerpt("[candidate as A: " + second)
             return left + "; " + right
     return " ".join(review.split())[:300]
+
+
+def _review_excerpt(review: str) -> str:
+    text = " ".join(review.split())
+    if len(text) <= 149:
+        return text
+    # Keep the labeled opening and the closing recommendation within one vote's budget.
+    return text[:72].rstrip() + " … " + text[-74:].lstrip()
 
 
 def _kept_reason(review: str) -> str:

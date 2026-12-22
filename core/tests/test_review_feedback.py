@@ -2,11 +2,12 @@ from core.prompts import _format_history
 
 
 def test_split_verdict_keeps_both_orders_in_one_bounded_excerpt():
-    first = "[candidate as B: preferred] Clear. " + "More praise. " * 80
+    first = "[candidate as B: preferred] Clear. " + "More praise. " * 80 + "Keep the units next time."
     second = "[candidate as A: not preferred] The example lost its units."
     rendered = _format_history([{"outcome": "rejected", "review": first + "\n\n" + second}])
     excerpt = rendered.splitlines()[-1].strip()
     assert "[candidate as B: preferred]" in excerpt
+    assert "Keep the units next time." in excerpt
     assert second in excerpt
     assert len(excerpt) <= 300
 
