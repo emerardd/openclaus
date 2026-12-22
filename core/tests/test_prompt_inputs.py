@@ -12,6 +12,5 @@ def test_public_prompt_exposes_current_sources_and_previous_goal_together():
     prompt = build_improvement_prompt(files, history)
 
     for path, source in files.items():
-        assert path in prompt
-        assert source.rstrip("\n") in prompt
+        assert f"--- {path} ---\n{source}" in prompt
     assert history[0]["goal"] in prompt
