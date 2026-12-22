@@ -90,6 +90,7 @@ def _format_history(history: list, limit: int = 10) -> str:
     if not recent:
         return ""
     lines = []
+    latest_kept_reason = None
     if len(recent) < len(history):
         lines.append(f"  (showing the latest {len(recent)} of {len(history)} supplied records)")
     for entry in recent:
@@ -112,7 +113,21 @@ def _format_history(history: list, limit: int = 10) -> str:
                 left = " ".join(first.split())[:149]
                 right = " ".join(("[candidate as A: " + second).split())[:149]
                 detail = left + "; " + right
-        if outcome != "deployed" and detail:
+        if outcome == "deployed":
+            # One example of what the judge valued; do not repeat every acceptance.
+            first = str(entry.get("review") or "").split("\n\n[candidate as A: ", 1)[0]
+            prefix = "[candidate as B: preferred]"
+            if first.startswith(prefix):
+                explanation = first[len(prefix):].strip().splitlines()
+                if explanation and explanation[-1].strip().upper() == "WINNER: B":
+                    explanation.pop()
+                reason = " ".join(" ".join(explanation).split())[:160]
+                if reason:
+                    latest_kept_reason = (len(lines), reason)
+        elif detail:
             line += "\n      " + detail
         lines.append(line)
+    if latest_kept_reason is not None:
+        index, reason = latest_kept_reason
+        lines[index] += "\n      One judge preferred it because: " + reason
     return "\n".join(lines)

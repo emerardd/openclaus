@@ -39,3 +39,18 @@ def test_window_counts_supplied_records_not_generation_numbers():
     assert "omitted goal" not in excerpt
     assert excerpt.index("first visible goal") < excerpt.index("second visible goal")
     assert _format_history(history, limit=0) == ""
+
+
+def test_only_latest_available_kept_reason_is_shown_as_one_judgment():
+    def review(reason):
+        return "[candidate as B: preferred] " + reason + "\n\nWINNER: B\n\n[candidate as A: preferred] Other judge."
+
+    history = [
+        {"generation": 4, "outcome": "deployed", "review": review("Old reason.")},
+        {"generation": 5, "outcome": "deployed", "review": review("Keeps the units.")},
+        {"generation": 6, "outcome": "no_changes", "goal": "Wait for evidence"},
+    ]
+    excerpt = _format_history(history)
+    assert excerpt.index("gen-5") < excerpt.index("Keeps the units.") < excerpt.index("gen-6")
+    assert "Old reason." not in excerpt and "Other judge." not in excerpt
+    assert "WINNER:" not in excerpt
