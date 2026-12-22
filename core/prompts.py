@@ -99,37 +99,46 @@ def _format_history(history: list, limit: int = 10) -> str:
             goal = goal[:157] + "..."
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
-        error = entry.get("error")
-        detail = " ".join(str(error or entry.get("review") or "").split())
-        if error and len(detail) > 300:
-            # Tracebacks and pytest reports often put the cause after the setup.
-            detail = detail[:100] + " ... " + detail[-195:]
-        else:
-            detail = detail[:300]
-        if outcome == "rejected" and not error:
-            first, separator, second = str(entry.get("review") or "").partition("\n\n[candidate as A: ")
-            if first.startswith("[candidate as B: ") and separator:
-                # Reserve room for both comparisons even if the first is long.
-                left = " ".join(first.split())[:149]
-                right = " ".join(("[candidate as A: " + second).split())[:149]
-                detail = left + "; " + right
+        review = str(entry.get("review") or "")
         if outcome == "deployed":
-            # One example of what the judge valued; do not repeat every acceptance.
-            first = str(entry.get("review") or "").split("\n\n[candidate as A: ", 1)[0]
-            prefix = "[candidate as B: preferred]"
-            if first.startswith(prefix):
-                explanation = first[len(prefix):].strip().splitlines()
-                if explanation and explanation[-1].strip().upper() == "WINNER: B":
-                    explanation.pop()
-                reason = " ".join(" ".join(explanation).split())
-                if len(reason) > 160:
-                    reason = reason[:159].rstrip() + "…"
-                if reason:
-                    latest_kept_reason = (len(lines), reason)
-        elif detail:
-            line += "\n      " + detail
+            reason = _kept_reason(review)
+            if reason:
+                latest_kept_reason = (len(lines), reason)
+        else:
+            detail = _failure_feedback(outcome, entry.get("error"), review)
+            if detail:
+                line += "\n      " + detail
         lines.append(line)
     if latest_kept_reason is not None:
         index, reason = latest_kept_reason
         lines[index] += "\n      One judge (A=previous, B=kept): " + reason
     return "\n".join(lines)
+
+
+def _failure_feedback(outcome, error, review: str) -> str:
+    if error:
+        detail = " ".join(str(error).split())
+        # Tracebacks and pytest reports often put the cause after the setup.
+        if len(detail) > 300:
+            return detail[:100] + " ... " + detail[-195:]
+        return detail
+    if outcome == "rejected":
+        first, separator, second = review.partition("\n\n[candidate as A: ")
+        if first.startswith("[candidate as B: ") and separator:
+            # Reserve room for both comparisons even if the first is long.
+            left = " ".join(first.split())[:149]
+            right = " ".join(("[candidate as A: " + second).split())[:149]
+            return left + "; " + right
+    return " ".join(review.split())[:300]
+
+
+def _kept_reason(review: str) -> str:
+    first = review.split("\n\n[candidate as A: ", 1)[0]
+    prefix = "[candidate as B: preferred]"
+    if not first.startswith(prefix):
+        return ""
+    explanation = first[len(prefix):].strip().splitlines()
+    if explanation and explanation[-1].strip().upper() == "WINNER: B":
+        explanation.pop()
+    reason = " ".join(" ".join(explanation).split())
+    return reason[:159].rstrip() + "…" if len(reason) > 160 else reason
