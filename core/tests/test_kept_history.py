@@ -1,10 +1,12 @@
-from core.prompts import _format_history
+from core.prompts import build_improvement_prompt
 
 
-def test_kept_generation_retains_why_the_judge_preferred_it():
-    summary = _format_history([{
+def test_kept_feedback_reaches_the_prompt_the_next_generation_reads():
+    history = [{
         "generation": 3, "goal": "shorten the prompt", "outcome": "deployed",
         "review": "Same guidance without the duplicate example.",
-    }])
-    assert "KEPT" in summary
-    assert "without the duplicate example" in summary
+    }]
+    prompt = build_improvement_prompt({}, history)
+    assert "shorten the prompt" in prompt
+    assert "KEPT" in prompt
+    assert "without the duplicate example" in prompt
