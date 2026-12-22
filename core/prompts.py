@@ -105,7 +105,7 @@ def _format_history(history: list, limit: int = 10) -> str:
     for entry in visible:
         goal = str(entry.get("goal") or entry.get("strategy") or "")
         if len(goal) > 160:
-            goal = goal[:157] + "..."
+            goal = goal[:95].rstrip() + " ... " + goal[-60:].lstrip()
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         paths = entry.get("changed_files")
