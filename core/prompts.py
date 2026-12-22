@@ -78,8 +78,11 @@ def _format_files(file_contents: dict[str, str]) -> str:
 
 
 def _format_history(history: list, limit: int = 10) -> str:
+    visible = history[-limit:] if limit > 0 else []
     lines = []
-    for entry in history[-limit:]:
+    if len(visible) < len(history):
+        lines.append(f"  (older records omitted: {len(history) - len(visible)})")
+    for entry in visible:
         goal = str(entry.get("goal") or entry.get("strategy") or "")
         if len(goal) > 160:
             goal = goal[:157] + "..."
