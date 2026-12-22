@@ -17,3 +17,12 @@ def test_unstructured_review_and_error_still_work():
     entry["error"] = "More pressing"
     assert "More pressing" in _format_history([entry])
     assert "Legacy reason" not in _format_history([entry])
+
+
+def test_failed_generation_keeps_error_context_and_final_cause():
+    error = "policy import failed: " + "frame detail\n" * 60 + "ValueError: empty policy"
+    entry = {"outcome": "verification_failed", "error": error}
+    excerpt = _format_history([entry]).splitlines()[-1].strip()
+    assert excerpt.startswith("policy import failed:")
+    assert excerpt.endswith("ValueError: empty policy")
+    assert len(excerpt) <= 300

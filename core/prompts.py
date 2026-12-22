@@ -91,7 +91,12 @@ def _format_history(history: list, limit: int = 10) -> str:
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         error = entry.get("error")
-        detail = " ".join(str(error or entry.get("review") or "").split())[:300]
+        detail = " ".join(str(error or entry.get("review") or "").split())
+        if error and len(detail) > 300:
+            # Tracebacks and pytest reports often put the cause after the setup.
+            detail = detail[:100] + " ... " + detail[-195:]
+        else:
+            detail = detail[:300]
         if outcome == "rejected" and not error:
             first, separator, second = str(entry.get("review") or "").partition("\n\n[candidate as A: ")
             if first.startswith("[candidate as B: ") and separator:
