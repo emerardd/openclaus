@@ -86,8 +86,13 @@ def _format_files(file_contents: dict[str, str]) -> str:
 
 
 def _format_history(history: list, limit: int = 10) -> str:
+    recent = history[-limit:] if limit > 0 else []
+    if not recent:
+        return ""
     lines = []
-    for entry in history[-limit:]:
+    if len(recent) < len(history):
+        lines.append(f"  (showing the latest {len(recent)} of {len(history)} supplied records)")
+    for entry in recent:
         goal = str(entry.get("goal") or entry.get("strategy") or "")
         if len(goal) > 160:
             goal = goal[:157] + "..."

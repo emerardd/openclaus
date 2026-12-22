@@ -26,3 +26,16 @@ def test_failed_generation_keeps_error_context_and_final_cause():
     assert excerpt.startswith("policy import failed:")
     assert excerpt.endswith("ValueError: empty policy")
     assert len(excerpt) <= 300
+
+
+def test_window_counts_supplied_records_not_generation_numbers():
+    history = [
+        {"generation": 8, "goal": "omitted goal"},
+        {"generation": 20, "goal": "first visible goal"},
+        {"generation": 31, "goal": "second visible goal"},
+    ]
+    excerpt = _format_history(history, limit=2)
+    assert "2 of 3" in excerpt
+    assert "omitted goal" not in excerpt
+    assert excerpt.index("first visible goal") < excerpt.index("second visible goal")
+    assert _format_history(history, limit=0) == ""
