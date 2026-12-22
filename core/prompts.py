@@ -73,7 +73,8 @@ full file contents
 
 Put the closing four backticks on their own line. Inside the journal, use
 three backticks for code examples: a line of four would end the file early.
-Omit unchanged files.
+Emit each changed path once: if two valid blocks name the same path, only
+the last one survives. Omit unchanged files.
 """
 
 
