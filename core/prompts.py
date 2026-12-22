@@ -108,14 +108,14 @@ def _format_history(history: list, limit: int = 10) -> str:
             goal = goal[:157] + "..."
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
-        if outcome == "deployed" and entry.get("changed_files"):
-            paths = entry["changed_files"]
+        paths = entry.get("changed_files")
+        if outcome == "deployed" and isinstance(paths, list):
             touched = []
             if "core/prompts.py" in paths:
                 touched.append("prompt")
             if "core/journal.md" in paths:
                 touched.append("journal")
-            if any(path.startswith("core/tests/") for path in paths):
+            if any(isinstance(path, str) and path.startswith("core/tests/") for path in paths):
                 touched.append("tests")
             if touched:
                 line += " [" + ", ".join(touched) + "]"

@@ -16,3 +16,16 @@ def test_kept_scope_comes_from_recorded_files_not_the_goal():
     assert '"keep notes" -> KEPT [prompt, journal]' in prompt
     assert '"unknown legacy change" -> KEPT\n' in prompt
     assert '"unaccepted" -> NOT PREFERRED by the judge\n' in prompt
+
+
+def test_unusable_file_metadata_does_not_hide_the_rest_of_history():
+    rows = [
+        {"goal": "bad scalar", "outcome": "deployed", "changed_files": 1},
+        {"goal": "not a list", "outcome": "deployed", "changed_files": "core/prompts.py"},
+        {"goal": "mixed list", "outcome": "deployed",
+         "changed_files": [None, "core/tests/test_ok.py"]},
+    ]
+    prompt = build_improvement_prompt({}, rows)
+    assert '"bad scalar" -> KEPT\n' in prompt
+    assert '"not a list" -> KEPT\n' in prompt
+    assert '"mixed list" -> KEPT [tests]\n' in prompt
