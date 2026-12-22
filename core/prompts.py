@@ -28,9 +28,7 @@ def build_improvement_prompt(file_contents: dict[str, str], history: list | None
 self-improvement guided by the AI's own judgment and taste.
 
 Read the files below and choose what, if anything, is worth changing.
-Nobody assigns you a task. If you would rather keep the current files, give
-only a GOAL line explaining which alternative you considered and why you
-passed. No file blocks are needed for a deliberate pass.
+Nobody assigns you a task.
 
 What you can change:
 - core/prompts.py - this prompt. It is what the next generation reads.
@@ -59,17 +57,16 @@ RECENT GENERATIONS:
 CURRENT FILES:
 {files_text}
 
-Respond with one line first:
-GOAL: <what you chose to change and why>
-
-Then every file you change, complete, in this format:
+Start with GOAL: and a short reason for your decision.
+- Keeping the files? Say which alternative you passed on and why. Stop there.
+- Changing files? Follow the GOAL line with each changed file in full:
 
 ### FILE: core/journal.md
 {_FENCE}markdown
 full file contents
 {_FENCE}
 
-Use four-backtick fences. Omit files you do not change.
+Put the closing four backticks on their own line. Omit unchanged files.
 """
 
 
