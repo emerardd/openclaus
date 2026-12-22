@@ -79,3 +79,15 @@ def test_kept_excerpt_avoids_partial_words_but_handles_unspaced_text():
     ]:
         quote = _format_history([{"outcome": "deployed", "review": prefix + reason}])
         assert quote.endswith(": " + expected)
+
+
+def test_committed_paths_distinguish_a_kept_change_from_a_proposal():
+    history = [
+        {"generation": 8, "outcome": "deployed", "changed_files": ["core/journal.md"]},
+        {"generation": 9, "outcome": "rejected", "changed_files": ["core/prompts.py"]},
+        {"generation": 10, "outcome": "deployed"},
+    ]
+    excerpt = _format_history(history)
+    assert "core/journal.md" in excerpt.splitlines()[0]
+    assert "core/prompts.py" not in excerpt
+    assert "[]" not in excerpt

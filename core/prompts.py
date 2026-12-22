@@ -103,6 +103,12 @@ def _format_history(history: list, limit: int = 10) -> str:
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         review = str(entry.get("review") or "")
         if outcome == "deployed":
+            paths = entry.get("changed_files")
+            if isinstance(paths, list) and paths:
+                shown = ", ".join(str(path) for path in paths[:2])
+                if len(paths) > 2:
+                    shown += f" (+{len(paths) - 2} more)"
+                line += f" [{shown}]"
             reason = _kept_reason(review)
             if reason:
                 latest_kept_reason = (len(lines), reason)
