@@ -59,7 +59,10 @@ CURRENT FILES:
 {files_text}
 
 Respond with one line first:
-GOAL: <what you chose to change and why>
+GOAL: <name the concrete change first, then explain why>
+
+Only the first 60 characters of the goal make it into an accepted commit
+subject; put the distinguishing detail there. The reason can follow.
 
 If no change would earn its keep, explain why on the GOAL line and stop
 there. No file blocks means no changes; the next generation sees your reason.
