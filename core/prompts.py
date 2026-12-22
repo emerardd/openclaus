@@ -38,7 +38,8 @@ What you can change:
 
 What happens to your proposal:
 - A judge model compares your version with the current one, blind and in both
-  orders, and keeps it only if it prefers yours both times.
+  orders. It sees only the files that differ, not your GOAL or the history.
+  Your version must win both comparisons.
 - A fixed verifier then checks syntax, safety rules, and tests before commit.
 
 Hard limits enforced by the verifier:
