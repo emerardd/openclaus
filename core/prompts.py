@@ -143,4 +143,11 @@ def _kept_reason(review: str) -> str:
     if explanation and explanation[-1].strip().upper() == "WINNER: B":
         explanation.pop()
     reason = " ".join(" ".join(explanation).split())
-    return reason[:159].rstrip() + "…" if len(reason) > 160 else reason
+    if len(reason) <= 160:
+        return reason
+    cut = 159
+    if reason[cut - 1].isalnum() and reason[cut].isalnum():
+        space = reason.rfind(" ", cut - 24, cut)
+        if space != -1:
+            cut = space
+    return reason[:cut].rstrip() + "…"

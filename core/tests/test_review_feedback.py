@@ -63,3 +63,13 @@ def test_kept_excerpt_decodes_blind_labels_and_marks_truncation():
     assert "A=previous" in excerpt and "B=kept" in excerpt
     quote = excerpt[excerpt.index("A mentions units."):]
     assert quote.endswith("…") and len(quote) <= 160
+
+def test_kept_excerpt_avoids_partial_words_but_handles_unspaced_text():
+    prefix = "[candidate as B: preferred] "
+    sentence = "Short words. " * 12
+    for reason, expected in [
+        (sentence + "unmistakable improvement", sentence.rstrip() + "…"),
+        ("界" * 170, "界" * 159 + "…"),
+    ]:
+        quote = _format_history([{"outcome": "deployed", "review": prefix + reason}])
+        assert quote.endswith(": " + expected)
