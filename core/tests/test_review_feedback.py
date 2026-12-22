@@ -48,7 +48,12 @@ def test_only_latest_available_kept_reason_is_shown_as_one_judgment():
     history = [
         {"generation": 4, "outcome": "deployed", "review": review("Old reason.")},
         {"generation": 5, "outcome": "deployed", "review": review("Keeps the units.")},
-        {"generation": 6, "outcome": "no_changes", "goal": "Wait for evidence"},
+        {
+            "generation": 6,
+            "outcome": "deployed",
+            "review": "[candidate as B: preferred] WINNER: B\n\n[candidate as A: preferred] WINNER: A",
+        },
+        {"generation": 7, "outcome": "no_changes", "goal": "Wait for evidence"},
     ]
     excerpt = _format_history(history)
     assert excerpt.index("gen-5") < excerpt.index("Keeps the units.") < excerpt.index("gen-6")
