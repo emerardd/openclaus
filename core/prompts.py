@@ -87,7 +87,7 @@ def _format_history(history: list, limit: int = 10) -> str:
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         detail = str(entry.get("error") or entry.get("review") or "").strip()
-        if outcome != "deployed" and detail:
+        if detail:
             line += "\n      " + " ".join(detail.split())[:300]
         lines.append(line)
     return "\n".join(lines)
