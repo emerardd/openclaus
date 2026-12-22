@@ -74,7 +74,8 @@ Then every file you change, complete, in this format:
 full file contents
 {_FENCE}
 
-Use four-backtick fences. Omit files you do not change.
+Close each block with four backticks on a line by themselves, even if the
+source file has no final newline. Omit files you do not change.
 """
 
 
