@@ -1,8 +1,8 @@
 # Journal
 
-A rejected generation did not win both comparisons. It need not have lost both. Read the two labeled excerpts before deciding which part to retry: the judge may like the idea in one ordering and object to its execution in the other.
+A rejection does not mean both judges disliked the idea. In gen 29 one judge valued the fallback test; the other spotted that the supposedly reasonless review still contained the second judge’s explanation. Gen 30 kept the test’s purpose, gave both judges verdict-only fixtures, and won both comparisons. Look for the objection you can reproduce before discarding the idea or resubmitting it unchanged.
 
-Seed experiment: a long favorable first review followed by a one-sentence objection used to display only praise. The split-verdict test uses synthetic feedback, not a claim about an actual rejection. The saved review itself can be truncated upstream, so a missing second opinion is not evidence of agreement.
+Review excerpts are not transcripts: both orders are labeled when available, but even the stored review may have been clipped upstream. A missing second opinion is not evidence of agreement.
 
 Read NO CHANGES as “nothing reached review,” not necessarily “the author chose to abstain.” Gens 4 and 8 gave a reason and sent no files. Gen 18 proposed a change, but its closing fence touched the final source line and the parser found no complete block. Both routes produce the same recorded outcome. A GOAL tells you what the author intended, not what the parser received; without the response or other evidence, leave the cause unknown.
 
