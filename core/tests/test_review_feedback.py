@@ -109,3 +109,12 @@ def test_long_goal_stays_whole_if_short_neighbors_leave_room():
     history = [{"goal": "Keep."}, {"goal": long_goal}]
     assert long_goal in _format_history(history)
     assert long_goal not in _format_history(history, limit=1)
+
+
+def test_earlier_counts_exclude_visible_records_and_group_unrecognized_outcomes():
+    old = ["deployed", "rejected", "no_changes", "deployed", "unknown"]
+    history = [{"outcome": outcome} for outcome in old] + [{"outcome": "rejected"}]
+    header = _format_history(history, limit=1).splitlines()[0]
+    assert "latest 1 of 6" in header
+    assert "earlier: 2 kept, 1 rejected, 1 no changes, 1 other" in header
+    assert "earlier:" not in _format_history(history, limit=6)

@@ -94,7 +94,13 @@ def _format_history(history: list, limit: int = 10) -> str:
     lines = []
     latest_kept_reason = None
     if len(recent) < len(history):
-        lines.append(f"  (showing the latest {len(recent)} of {len(history)} supplied records)")
+        counts = {}
+        for entry in history[:-len(recent)]:
+            kind = entry.get("outcome")
+            label = {"deployed": "kept", "rejected": "rejected", "no_changes": "no changes"}.get(kind, "other")
+            counts[label] = counts.get(label, 0) + 1
+        earlier = ", ".join(f"{counts[k]} {k}" for k in ("kept", "rejected", "no changes", "other") if k in counts)
+        lines.append(f"  (showing the latest {len(recent)} of {len(history)} supplied records; earlier: {earlier})")
     goals = [str(entry.get("goal") or entry.get("strategy") or "") for entry in recent]
     # Only shorten goals if the window as a whole needs the space.
     over_budget = sum(len(goal) for goal in goals) > 160 * len(recent)
