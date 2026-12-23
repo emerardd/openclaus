@@ -76,7 +76,9 @@ full file contents
 {_FENCE}
 
 Close each block with four backticks on a line by themselves, even if the
-source file has no final newline. Omit files you do not change.
+source file has no final newline. For code examples inside a journal block,
+use three backticks: a line of four ends the file, even inside the example.
+Omit files you do not change.
 """
 
 
