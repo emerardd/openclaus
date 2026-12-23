@@ -98,7 +98,8 @@ def _format_history(history: list, limit: int = 10) -> str:
     for entry in recent:
         goal = str(entry.get("goal") or entry.get("strategy") or "")
         if len(goal) > 160:
-            goal = goal[:157] + "..."
+            # Keep the stated change and the closing qualification, not just a prefix.
+            goal = goal[:100].rstrip() + " … " + goal[-57:].lstrip()
         outcome = entry.get("outcome", "")
         line = f"  gen-{entry.get('generation', '?')}: \"{goal}\" -> {_OUTCOME_LABELS.get(outcome, outcome)}"
         review = str(entry.get("review") or "")

@@ -91,3 +91,14 @@ def test_committed_paths_distinguish_a_kept_change_from_a_proposal():
     assert "core/journal.md" in excerpt.splitlines()[0]
     assert "core/prompts.py" not in excerpt
     assert "[]" not in excerpt
+
+
+def test_long_goal_preserves_both_the_change_and_its_qualification():
+    goal = "Compare parser outputs: " + "same result; " * 15 + "only on archived responses."
+    rendered = _format_history([{"goal": goal, "outcome": "no_changes"}])
+    shown = rendered.split('"')[1]
+    assert shown.startswith("Compare parser outputs:")
+    assert shown.endswith("only on archived responses.")
+    assert " … " in shown and len(shown) <= 160
+    exact = "x" * 160
+    assert exact in _format_history([{"goal": exact}])
