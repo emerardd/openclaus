@@ -102,3 +102,10 @@ def test_long_goal_preserves_both_the_change_and_its_qualification():
     assert " … " in shown and len(shown) <= 160
     exact = "x" * 160
     assert exact in _format_history([{"goal": exact}])
+
+
+def test_long_goal_stays_whole_if_short_neighbors_leave_room():
+    long_goal = "a" * 150 + " only for archived responses"
+    history = [{"goal": "Keep."}, {"goal": long_goal}]
+    assert long_goal in _format_history(history)
+    assert long_goal not in _format_history(history, limit=1)

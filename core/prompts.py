@@ -95,9 +95,11 @@ def _format_history(history: list, limit: int = 10) -> str:
     latest_kept_reason = None
     if len(recent) < len(history):
         lines.append(f"  (showing the latest {len(recent)} of {len(history)} supplied records)")
-    for entry in recent:
-        goal = str(entry.get("goal") or entry.get("strategy") or "")
-        if len(goal) > 160:
+    goals = [str(entry.get("goal") or entry.get("strategy") or "") for entry in recent]
+    # Only shorten goals if the window as a whole needs the space.
+    over_budget = sum(len(goal) for goal in goals) > 160 * len(recent)
+    for entry, goal in zip(recent, goals):
+        if over_budget and len(goal) > 160:
             # Keep the stated change and the closing qualification, not just a prefix.
             goal = goal[:100].rstrip() + " … " + goal[-57:].lstrip()
         outcome = entry.get("outcome", "")
