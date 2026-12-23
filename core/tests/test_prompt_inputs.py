@@ -14,3 +14,11 @@ def test_public_prompt_exposes_current_sources_and_previous_goal_together():
     for path, source in files.items():
         assert f"--- {path} ---\n{source}" in prompt
     assert history[0]["goal"] in prompt
+
+
+def test_reader_sees_when_an_older_goal_fell_out_of_the_window():
+    history = [{"goal": f"window-goal-{i}!"} for i in range(11)]
+    prompt = build_improvement_prompt({}, history)
+    assert "10 of 11" in prompt
+    assert history[0]["goal"] not in prompt
+    assert all(entry["goal"] in prompt for entry in history[1:])
